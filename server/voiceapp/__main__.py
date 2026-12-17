@@ -7,6 +7,7 @@ import secrets
 import signal
 import sys
 import threading
+import time
 from pathlib import Path
 
 
@@ -100,11 +101,45 @@ def main(argv=None) -> int:
         signal.signal(signal.SIGBREAK, shutdown)
 
     if not args.no_stdin_watch:
+        def watch_windows_pipe() -> bool:
+            """Windows: wait for the parent to close the stdin pipe WITHOUT a blocking read. A thread blocked in
+            ReadFile on stdin made the first model load hang forever inside the loading of a scipy DLL on the
+            GitHub Windows runner (stack dump + A/B run in the CI history). Returns False when stdin is no pipe."""
+            import ctypes
+            import msvcrt
+            from ctypes import wintypes
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetFileType.argtypes = [wintypes.HANDLE]
+            k32.GetFileType.restype = wintypes.DWORD
+            k32.PeekNamedPipe.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
+                                          ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+            k32.PeekNamedPipe.restype = wintypes.BOOL
+            fd = sys.stdin.fileno()
+            handle = msvcrt.get_osfhandle(fd)
+            if k32.GetFileType(handle) != 3:  # FILE_TYPE_PIPE
+                return False
+            avail = wintypes.DWORD(0)
+            while True:
+                if not k32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(avail), None):
+                    return True  # broken pipe: the parent closed its end (or exited)
+                if avail.value:
+                    os.read(fd, min(avail.value, 65536))  # nothing is expected on stdin; discard it
+                else:
+                    time.sleep(0.25)
+
         def watch():
-            try:
-                sys.stdin.buffer.read()  # blocks until the parent closes the pipe
-            except Exception:
-                pass
+            done = False
+            if sys.platform == "win32":
+                try:
+                    done = watch_windows_pipe()
+                except Exception as e:
+                    log("stdin_watch_fallback", error=f"{type(e).__name__}: {e}")
+            if not done:
+                try:
+                    sys.stdin.buffer.read()  # blocks until the parent closes the pipe
+                except Exception:
+                    pass
             log("stdin_closed")
             shutdown()
 
