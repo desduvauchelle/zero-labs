@@ -1,0 +1,6 @@
+{
+  "id": "juno",
+  "name": "Juno",
+  "description": "Warm and clear. Good for narration.",
+  "origin": "Synthetic voice generated from a text description with Qwen3-TTS 1.7B VoiceDesign (Apache-2.0). No real speaker."
+}

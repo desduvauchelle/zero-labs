@@ -1,0 +1,6 @@
+{
+  "id": "sage",
+  "name": "Sage",
+  "description": "Soft and thoughtful. Good for stories.",
+  "origin": "Synthetic voice generated from a text description with Qwen3-TTS 1.7B VoiceDesign (Apache-2.0). No real speaker."
+}

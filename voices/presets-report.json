@@ -1,0 +1,193 @@
+{
+  "started": "2026-12-17T01:50:50+0000",
+  "design_model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "origin": "Synthetic voice generated from a text description with Qwen3-TTS 1.7B VoiceDesign (Apache-2.0). No real speaker.",
+  "voices": [
+    {
+      "id": "juno",
+      "text": "On quiet mornings I like to open the window, make a pot of tea, and watch the light slowly move across the garden while the neighborhood wakes up.",
+      "design": "A warm, clear woman in her thirties with a neutral American accent. Calm, friendly, unhurried narration with gentle energy.",
+      "takes": [
+        {
+          "take": 1,
+          "seed": 1001,
+          "sample_rate_model": 24000,
+          "duration_s": 8.03,
+          "gen_seconds": 49.9,
+          "score": 1.0,
+          "heard": "On quiet mornings I like to open the window, make a pot of tea, and watch the light slowly move across the garden while the neighborhood wakes up.",
+          "qualifies": true
+        }
+      ],
+      "kept": {
+        "take": 1,
+        "seed": 1001,
+        "sample_rate_model": 24000,
+        "duration_s": 8.03,
+        "gen_seconds": 49.9,
+        "score": 1.0,
+        "heard": "On quiet mornings I like to open the window, make a pot of tea, and watch the light slowly move across the garden while the neighborhood wakes up.",
+        "qualifies": true
+      }
+    },
+    {
+      "id": "atlas",
+      "text": "Long before the first road was built, the river carved a wide valley through the hills, and every spring the water returned to the same stones.",
+      "design": "A deep, relaxed man in his forties with a neutral American accent. Steady, reassuring documentary narrator, slow and grounded.",
+      "takes": [
+        {
+          "take": 1,
+          "seed": 1001,
+          "sample_rate_model": 24000,
+          "duration_s": 9.2,
+          "gen_seconds": 57.0,
+          "score": 1.0,
+          "heard": "Long before the first road was built, the river carved a wide valley through the hills, and every spring the water returned to the same stones.",
+          "qualifies": true
+        }
+      ],
+      "kept": {
+        "take": 1,
+        "seed": 1001,
+        "sample_rate_model": 24000,
+        "duration_s": 9.2,
+        "gen_seconds": 57.0,
+        "score": 1.0,
+        "heard": "Long before the first road was built, the river carved a wide valley through the hills, and every spring the water returned to the same stones.",
+        "qualifies": true
+      }
+    },
+    {
+      "id": "pixel",
+      "text": "Okay, so I just found out that the bakery down the street makes fresh cinnamon rolls every Saturday, and honestly, I think we should go there right now!",
+      "design": "A bright, upbeat young woman in her twenties. Quick, playful and energetic, smiling as she speaks.",
+      "takes": [
+        {
+          "take": 1,
+          "seed": 1001,
+          "sample_rate_model": 24000,
+          "duration_s": 9.12,
+          "gen_seconds": 56.7,
+          "score": 1.0,
+          "heard": "Okay, so I just found out that the bakery down the street makes fresh cinnamon rolls every Saturday, and honestly, I think we should go there right now!",
+          "qualifies": true
+        }
+      ],
+      "kept": {
+        "take": 1,
+        "seed": 1001,
+        "sample_rate_model": 24000,
+        "duration_s": 9.12,
+        "gen_seconds": 56.7,
+        "score": 1.0,
+        "heard": "Okay, so I just found out that the bakery down the street makes fresh cinnamon rolls every Saturday, and honestly, I think we should go there right now!",
+        "qualifies": true
+      }
+    },
+    {
+      "id": "sage",
+      "text": "When I was a boy, my grandfather would sit beside the fire and tell us about the winter the lake froze solid.",
+      "design": "An older man in his sixties with a soft British accent. Gentle, thoughtful storyteller, slightly gravelly, measured pace.",
+      "takes": [
+        {
+          "take": 1,
+          "seed": 1001,
+          "sample_rate_model": 24000,
+          "duration_s": 5.89,
+          "gen_seconds": 37.1,
+          "score": 1.0,
+          "heard": "When I was a boy, my grandfather would sit beside the fire and tell us about the winter the lake froze solid.",
+          "qualifies": false
+        },
+        {
+          "take": 2,
+          "seed": 1002,
+          "sample_rate_model": 24000,
+          "duration_s": 7.55,
+          "gen_seconds": 47.7,
+          "score": 1.0,
+          "heard": "When I was a boy, my grandfather would sit beside the fire and tell us about the winter the lake froze solid.",
+          "qualifies": true
+        }
+      ],
+      "kept": {
+        "take": 2,
+        "seed": 1002,
+        "sample_rate_model": 24000,
+        "duration_s": 7.55,
+        "gen_seconds": 47.7,
+        "score": 1.0,
+        "heard": "When I was a boy, my grandfather would sit beside the fire and tell us about the winter the lake froze solid.",
+        "qualifies": true
+      }
+    }
+  ],
+  "platform": "linux",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "cpu_count": 4,
+  "python": "3.12.16",
+  "torch": "2.11.0+cpu",
+  "torch_cuda_available": false,
+  "qwen-tts": "0.1.1",
+  "transformers": "4.57.3",
+  "disk_at_start": {
+    "path": ".",
+    "free_gb": 90.3,
+    "total_gb": 155.0
+  },
+  "design_model_download_seconds": 30.6,
+  "design_model_load_seconds": 2.7,
+  "app_backend": {
+    "backend": "torch",
+    "device": "cpu",
+    "model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+  },
+  "base_model_download_seconds": 18.0,
+  "previews": [
+    {
+      "id": "juno",
+      "text": "Hi, I'm Juno. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "elapsed_s": 46.482,
+      "audio_s": 5.91,
+      "rtf": 7.86,
+      "score": 1.0,
+      "heard": "Hi, I'm Juno. Type anything you like and I'll read it out loud right here on your own computer.",
+      "model_load_included": true,
+      "wall_s": 48.3
+    },
+    {
+      "id": "atlas",
+      "text": "Hi, I'm Atlas. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "elapsed_s": 44.83,
+      "audio_s": 5.87,
+      "rtf": 7.64,
+      "score": 1.0,
+      "heard": "Hi, I'm Atlas. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "model_load_included": false,
+      "wall_s": 46.6
+    },
+    {
+      "id": "pixel",
+      "text": "Hi, I'm Pixel. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "elapsed_s": 41.743,
+      "audio_s": 5.87,
+      "rtf": 7.11,
+      "score": 1.0,
+      "heard": "Hi, I'm Pixel. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "model_load_included": false,
+      "wall_s": 43.6
+    },
+    {
+      "id": "sage",
+      "text": "Hi, I'm Sage. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "elapsed_s": 42.753,
+      "audio_s": 6.53,
+      "rtf": 6.55,
+      "score": 1.0,
+      "heard": "Hi, I'm Sage. Type anything you like and I'll read it out loud, right here on your own computer.",
+      "model_load_included": false,
+      "wall_s": 44.6
+    }
+  ],
+  "finished": "2026-12-17T01:59:11+0000"
+}
