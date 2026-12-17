@@ -58,7 +58,7 @@ jobs:
           PYTHONPATH: server
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
-          "$PY" -X faulthandler -m pytest -v -m "not real" -ra -o faulthandler_timeout=120
+          "$PY" -X faulthandler -m pytest -v -m "not real" -ra --timeout=120 --timeout-method=thread
       - name: shellcheck (Linux only)
         if: runner.os == 'Linux'
         run: shellcheck run.sh tools/make_archives.sh tools/gen_torch_locks.sh
