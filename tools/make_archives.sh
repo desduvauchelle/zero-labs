@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Build the two non-Mac release archives into dist/:
-#   dist/<slug>-<version>-windows.zip     (run.ps1, ZeroLabs.bat, CRLF line endings for the Windows scripts)
-#   dist/<slug>-<version>-linux.tar.gz    (run.sh with its executable bit; also runs on a Mac from source)
-# slug and version come from product.json. Each archive has one top-level folder <slug>-<version>/.
+#   dist/<Name>-windows.zip     (run.ps1, ZeroLabs.bat, CRLF line endings for the Windows scripts)
+#   dist/<Name>-linux.tar.gz    (run.sh with its executable bit; also runs on a Mac from source)
+# <Name> comes from product.json. The file names and the top-level folder <Name>/ carry no version, so
+# https://github.com/<owner>/<repo>/releases/latest/download/<Name>-windows.zip keeps working for every release.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ROOT="$PWD"
 export COPYFILE_DISABLE=1  # macOS tar: no ._ files
 
 jsonval() { sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" product.json | head -1; }
-SLUG="$(jsonval slug)"; VERSION="$(jsonval version)"
-[ -n "$SLUG" ] && [ -n "$VERSION" ] || { echo "product.json needs slug and version" >&2; exit 1; }
-NAME="$SLUG-$VERSION"
+NAME="$(jsonval name)"
+[ -n "$NAME" ] || { echo "product.json needs a name" >&2; exit 1; }
 DIST="$ROOT/dist"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

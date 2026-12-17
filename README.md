@@ -17,6 +17,14 @@
 <a href="#clone-a-voice">How cloning works</a>
 </p>
 
+<p align="center">
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download%20for%20Mac%20(Apple%20Silicon)-5b5bd6?style=for-the-badge&logo=apple&logoColor=white"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip"><img alt="Download for Windows" src="https://img.shields.io/badge/Windows-555555?style=for-the-badge"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz"><img alt="Download for Linux" src="https://img.shields.io/badge/Linux-555555?style=for-the-badge"></a>
+</p>
+
+<p align="center"><sub>Mac: after downloading, see <a href="#macos">the two-step first open</a>. Windows and Linux need <code>uv</code> installed first.</sub></p>
+
 <p align="center"><img src="docs/media/zerolabs-demo.gif" width="820" alt="ZeroLabs generating speech: text typed, a voice picked, Generate pressed, the result played and exported"></p>
 
 <p align="center"><sub>The real app. Waiting time is compressed.</sub></p>
@@ -53,26 +61,43 @@ Releases: <https://github.com/desduvauchelle/zero-labs/releases/latest>
 
 ### macOS
 
-Needs macOS 14 or newer on Apple Silicon (M1 or later). Intel Macs are not supported. About 4 GB free disk and 8 GB RAM (16 GB recommended).
+Needs macOS 14 or newer on Apple Silicon (M1 or later). Intel Macs are not supported. About 4 GB free disk and 8 GB RAM (16 GB recommended). The app bundles `uv`, so there is nothing else to install.
 
-Paste this into Terminal. It installs the app and opens it, with no Gatekeeper prompt:
+#### Option 1: download and open
+
+1. Click the **Download for Mac** button at the top of this page.
+2. Double-click the downloaded zip, then drag **ZeroLabs** to your **Applications** folder.
+3. **First open.** macOS blocks apps that are not notarized by Apple, and ZeroLabs is not yet. Open ZeroLabs once (macOS will refuse). Then go to **System Settings → Privacy & Security**, scroll down to the message about ZeroLabs, click **Open Anyway** and confirm. This is needed only once.
+
+If you are comfortable with Terminal, this does the same thing in one line: `xattr -dr com.apple.quarantine /Applications/ZeroLabs.app`
+
+Honest note: the maintainers have not yet tested this exact on-screen Gatekeeper flow for a browser download. The Terminal install below has been tested.
+
+#### Option 2: install from Terminal (no Gatekeeper prompt)
+
+Paste this into Terminal. It installs the app and opens it:
 
 ```sh
-curl -L -o /tmp/zerolabs.zip \
-  https://github.com/desduvauchelle/zero-labs/releases/latest/download/zero-labs-0.1.0-macos-arm64.zip
+curl -fL -o /tmp/zerolabs.zip \
+  https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip
 ditto -x -k /tmp/zerolabs.zip /Applications
 open /Applications/ZeroLabs.app
 ```
 
-First run: the app sets up its Python environment (about 1 GB), then offers a 2.0 GB model download. The voices already play before the model is there. The app bundles `uv`, so there is nothing else to install.
+#### What happens on first run
 
-The app is not notarized by Apple yet. A copy downloaded in the browser triggers Gatekeeper; the Terminal command above avoids it. See [Troubleshooting](#troubleshooting).
+1. A one-time setup screen installs the speech engine (about 1 GB; it took under 30 seconds on a fast connection and needs internet).
+2. The app opens on a welcome page where you can already listen to the four voices.
+3. Click **Download voice model** (2.0 GB, about a minute on a fast connection).
+4. The studio appears by itself.
+
+<p align="center"><img src="docs/media/first-run.png" width="640" alt="The ZeroLabs welcome page with the Download voice model button and the four voices"></p>
 
 ### Windows
 
 Needs Windows 10 or 11 (x64), [`uv`](https://docs.astral.sh/uv/getting-started/installation/) installed once, 8 GB RAM (16 GB recommended) and about 5 GB free disk.
 
-1. Download [`zero-labs-0.1.0-windows.zip`](https://github.com/desduvauchelle/zero-labs/releases/latest/download/zero-labs-0.1.0-windows.zip) and extract it.
+1. Download [`ZeroLabs-windows.zip`](https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip) and extract it. It contains a folder named `ZeroLabs`.
 2. Double-click `ZeroLabs.bat`. (Or run `powershell -ExecutionPolicy Bypass -File run.ps1`.)
 3. Your browser opens ZeroLabs.
 
@@ -83,10 +108,10 @@ First run: installs the Python environment (1 to 1.5 GB on CPU), then offers a 2
 Needs Linux x86_64, [`uv`](https://docs.astral.sh/uv/getting-started/installation/) installed once, 8 GB RAM (16 GB recommended) and about 5 GB free disk.
 
 ```sh
-curl -L -o zero-labs.tar.gz \
-  https://github.com/desduvauchelle/zero-labs/releases/latest/download/zero-labs-0.1.0-linux.tar.gz
-tar xzf zero-labs.tar.gz
-cd zero-labs-0.1.0 && ./run.sh
+curl -fL -o ZeroLabs-linux.tar.gz \
+  https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz
+tar xzf ZeroLabs-linux.tar.gz
+cd ZeroLabs && ./run.sh
 ```
 
 First run: same as Windows. Your browser opens ZeroLabs.
@@ -116,6 +141,18 @@ An NVIDIA GPU is used automatically when `nvidia-smi` works. The GPU path has no
 
 </details>
 
+## Use it
+
+<p align="center"><img src="docs/media/studio.png" width="720" alt="The ZeroLabs studio: a text box, four voices, the Generate button and a finished result with a player"></p>
+
+1. **Type or paste text** (up to 5,000 characters).
+2. **Click a voice.** Press ▶ on a voice to hear it first.
+3. **Press Generate** (Cmd+Enter on a Mac, Ctrl+Enter on Windows and Linux). The first generation after opening the app also loads the model and takes about 10 to 15 seconds on a Mac; later ones take a couple of seconds.
+4. **Press play** to listen.
+5. **Click Export WAV** and choose where to save. You get a standard 24 kHz mono 16-bit WAV file.
+
+The app shows how long it really took, for example "Generated in 2.17 s · 5.6 s of audio · 2.6× faster than real time". That is a measured time, not an estimate.
+
 ## Clone a voice
 
 <p align="center"><img src="docs/media/clone-voice.png" width="720" alt="The Clone a voice dialog: name, voice clip, transcript and a consent checkbox"></p>
@@ -131,7 +168,7 @@ The sample, the transcript and the cloned voice stay in the app's data folder on
 
 ## What has been tested
 
-Every release candidate is installed from the release archive on clean GitHub-hosted machines, using the real launcher. Each run downloads the model, generates speech with all four voices and with an imported clone, exports and validates the WAV files, and checks the speech by transcribing it. [Latest run](https://github.com/desduvauchelle/zero-labs/actions/runs/49956522378).
+Every release candidate is installed from the release archive on clean GitHub-hosted machines, using the real launcher. Each run downloads the model, generates speech with all four voices and with an imported clone, exports and validates the WAV files, and checks the speech by transcribing it. The [automated run for each release](https://github.com/desduvauchelle/zero-labs/actions/workflows/ci.yml) is on the Actions page.
 
 | Platform | Install + real generation | Notes |
 |---|---|---|
@@ -141,8 +178,14 @@ Every release candidate is installed from the release archive on clean GitHub-ho
 
 CPU generation is slower than real time. Real Macs are much faster than that small VM: measured in the app on an Apple M5 Pro MacBook (64 GB), a 6 s sentence takes about 2.1 s once the model is loaded, roughly 3 times faster than real time. The first generation after launch also loads the model and took about 11 s.
 
+**First-time-user run on a real Mac.** The published v0.1.0 download was installed and used the way a new user would, on an Apple M5 Pro with macOS 27: install, one-time setup, model download (about 65 s), all four voices (about 2 to 2.5 s for 5 s of audio once the model is loaded; the first generation took 14 s including the model load), playback, WAV export through the save dialog, cloning from a synthetic sample, deleting the clone, and relaunch (the app was ready again in under 2 s).
+
 **Not verified yet:**
 
+- The on-screen Gatekeeper "Open Anyway" flow for a browser download. The Terminal install was tested.
+- Choosing the clone file through the macOS file picker. Automation only got as far as the picker opening; the file was then supplied programmatically.
+- macOS 14 to 26. Only macOS 27 was used.
+- The Cmd+Enter shortcut.
 - The NVIDIA GPU (CUDA) path. There is no GPU test machine.
 - Double-clicking `ZeroLabs.bat`. The tests run `run.ps1` directly.
 - Linux on ARM, and desktop Linux distributions other than Ubuntu.
@@ -177,7 +220,7 @@ ZeroLabs is an independent open-source project and is not affiliated with other 
 
 <br>
 
-**macOS says the app cannot be opened (Gatekeeper).** The app is not notarized yet. Use the Terminal command in [macOS](#macos), or open System Settings, Privacy & Security, and choose Open Anyway.
+**macOS says the app cannot be opened (Gatekeeper).** The app is not notarized by Apple yet. Open ZeroLabs once, then go to System Settings → Privacy & Security, scroll down to the message about ZeroLabs, click Open Anyway and confirm. You only need to do this once. Or run `xattr -dr com.apple.quarantine /Applications/ZeroLabs.app`, or use the Terminal install in [macOS](#macos).
 
 **It is slow on Windows or Linux.** On the CPU, speech generates several times slower than real time. That is expected. An NVIDIA GPU helps (`--gpu` / `-Gpu`) but is not tested yet. Close other heavy programs: the server uses about 6 GB of RAM at peak on the CPU.
 
@@ -185,7 +228,9 @@ ZeroLabs is an independent open-source project and is not affiliated with other 
 
 **The port is in use.** Start with `--port N` (`-Port N` on Windows) and pick a free number.
 
-**Something is broken after an interrupted install.** Run the launcher with `--reinstall` (`-Reinstall`).
+**Something is broken after an interrupted install.** Windows and Linux: run the launcher with `--reinstall` (`-Reinstall` on Windows). Mac: quit the app, delete `~/Library/Application Support/zero-labs/venv`, and open the app again.
+
+**Where are the logs?** Mac: `~/Library/Application Support/zero-labs/logs/server.log`. Windows and Linux: the terminal window that the launcher runs in.
 
 **Where is my data, and how do I uninstall?** Everything lives in one data folder: the Python environment, the model, your cloned voices and generated files.
 
@@ -195,6 +240,6 @@ ZeroLabs is an independent open-source project and is not affiliated with other 
 | Windows | `%LOCALAPPDATA%\zero-labs` |
 | Linux | `~/.local/share/zero-labs` |
 
-To uninstall, delete the app (or the extracted folder) and then the data folder.
+To uninstall, delete the app (or the extracted folder) and then the data folder. The data folder is about 3 GB with the model. Its `uv-cache` subfolder (about 0.5 GB) can be deleted at any time. On a Mac you can also delete `~/Library/Preferences/io.github.desduvauchelle.zerolabs.plist`.
 
 </details>

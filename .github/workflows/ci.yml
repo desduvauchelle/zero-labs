@@ -165,9 +165,9 @@ jobs:
         run: |
           mkdir app
           if [ "$RUNNER_OS" = "Windows" ]; then
-            pwsh -NoProfile -Command "Expand-Archive -Path (Get-ChildItem archives/*-windows.zip).FullName -DestinationPath app"
+            pwsh -NoProfile -Command "Expand-Archive -Path (Get-ChildItem archives/ZeroLabs-windows.zip).FullName -DestinationPath app"
           else
-            tar -xzf archives/*-linux.tar.gz -C app
+            tar -xzf archives/ZeroLabs-linux.tar.gz -C app
           fi
           echo "dir=$(ls app | head -1)" >> "$GITHUB_OUTPUT"
           ls -la "app/$(ls app | head -1)"
@@ -247,7 +247,7 @@ jobs:
         id: extract
         run: |
           mkdir app
-          tar -xzf archives/*-linux.tar.gz -C app
+          tar -xzf archives/ZeroLabs-linux.tar.gz -C app
           echo "dir=$(ls app | head -1)" >> "$GITHUB_OUTPUT"
       - name: Paths
         run: |
