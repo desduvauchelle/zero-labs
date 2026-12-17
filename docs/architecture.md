@@ -1,7 +1,6 @@
 # Architecture and local API
 
-The product name is temporary. It lives in exactly one place, `product.json` at the repo root
-(`{"name": "Local Voice", "slug": "local-voice", "bundle_id": "dev.localvoice.app"}`); the server, the web UI
+The product name lives in exactly one place, `product.json` at the repo root; the server, the web UI
 (via `/api/status`) and the macOS build script all read it from there. Never hard-code the name elsewhere.
 
 ## Pieces

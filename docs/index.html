@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ZeroLabs: a voice generator that runs on your computer</title>
+<meta name="description" content="Type it. Pick a voice. Hear it. ZeroLabs is a free, open-source voice generator with voice cloning that runs entirely on your own computer.">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#f5f5f7;--surface:#fff;--surface-2:#f0f0f3;--border:rgba(0,0,0,.12);
+  --text:#1d1d1f;--muted:#5f6368;--accent:#5b5bd6;--accent-hover:#4a4ac4;--on-accent:#fff;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1e;--surface:#2a2a2d;--surface-2:#343438;--border:rgba(255,255,255,.14);
+    --text:#f2f2f4;--muted:#a6a6ad;--accent:#a5a0ff;--accent-hover:#bcb8ff;--on-accent:#101018;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,audio:focus-visible,video:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+header{padding:44px 0 22px;text-align:center}
+.mark{width:40px;height:40px;color:var(--accent)}
+h1{margin:10px 0 6px;font-size:clamp(30px,7vw,46px);line-height:1.1;letter-spacing:-.02em}
+.hook{margin:0 auto;font-size:clamp(17px,3.6vw,21px);max-width:30em}
+.facts{margin:10px 0 0;color:var(--muted);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 0}
+.btn{display:inline-block;padding:11px 20px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);text-decoration:none;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent-hover)}
+section{padding:26px 0}
+h2{margin:0 0 6px;font-size:24px;letter-spacing:-.01em}
+.sub{margin:0 0 16px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:16px}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#000}
+audio{display:block;width:100%;margin-top:10px}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.card h3{margin:0;font-size:18px}
+.card p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--surface-2);
+  color:var(--muted);font-size:12px;font-weight:600;vertical-align:middle}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+ol.lines{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+ol.lines li{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+ol.lines strong{font-size:15px}
+.note{margin-top:14px;color:var(--muted);font-size:14px}
+footer{padding:30px 0 50px;color:var(--muted);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><ellipse cx="14" cy="14" rx="9.5" ry="12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M10.5 12.5v3M14 9.5v9M17.5 11.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <h1>ZeroLabs</h1>
+  <p class="hook">Type it. Pick a voice. Hear it. All on your own computer.</p>
+  <p class="facts">Free and open source · No API key · Voice cloning included</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/desduvauchelle/zero-labs#get-it">Download</a>
+    <a class="btn" href="https://github.com/desduvauchelle/zero-labs">View on GitHub</a>
+  </div>
+</header>
+
+<section id="demo" aria-labelledby="demo-h">
+  <h2 id="demo-h">The demo</h2>
+  <p class="sub">About 30 seconds, five voices, real output from the app.</p>
+  <video controls playsinline preload="metadata" poster="media/demo-poster.png">
+    <source src="media/zerolabs-demo.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="media/zerolabs-demo.mp4">Download the demo</a> or <a href="media/zerolabs-demo.mp3">listen to the audio only</a>.
+  </video>
+  <p class="note"><a href="media/zerolabs-demo.mp3">Audio only (mp3)</a></p>
+</section>
+
+<section id="voices" aria-labelledby="voices-h">
+  <h2 id="voices-h">The built-in voices</h2>
+  <p class="sub">Four voices that ship with the app. They are fully synthetic, made from text descriptions, with no real speaker behind them.</p>
+  <div class="grid">
+    <div class="card" id="juno">
+      <h3>Juno</h3><p>Warm and clear. Good for narration.</p>
+      <audio controls preload="none" src="media/presets/juno.wav"></audio>
+    </div>
+    <div class="card" id="atlas">
+      <h3>Atlas</h3><p>Deep and steady. Good for documentaries.</p>
+      <audio controls preload="none" src="media/presets/atlas.wav"></audio>
+    </div>
+    <div class="card" id="pixel">
+      <h3>Pixel</h3><p>Bright and playful. Good for upbeat clips.</p>
+      <audio controls preload="none" src="media/presets/pixel.wav"></audio>
+    </div>
+    <div class="card" id="sage">
+      <h3>Sage</h3><p>Soft and thoughtful. Good for stories.</p>
+      <audio controls preload="none" src="media/presets/sage.wav"></audio>
+    </div>
+  </div>
+</section>
+
+<section id="cloning" aria-labelledby="cloning-h">
+  <h2 id="cloning-h">Cloning</h2>
+  <p class="sub">Give ZeroLabs a short clip of one voice and the exact words said in it. It then speaks new text in that voice. Both clips below are synthetic: no real person was recorded.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>The sample <span class="tag">input</span></h3>
+      <p>A short synthetic clip, imported into the app.</p>
+      <audio controls preload="none" src="media/sample/my-voice-sample.wav"></audio>
+    </div>
+    <div class="card">
+      <h3>The cloned voice <span class="tag">output</span></h3>
+      <p>New text, spoken in the voice from the sample.</p>
+      <audio controls preload="none" src="media/lines/05-ozzie-clone.wav"></audio>
+    </div>
+  </div>
+  <p class="note">Only clone voices you have the right to use. Samples and clones stay on your computer and are never uploaded.</p>
+</section>
+
+<section id="lines" aria-labelledby="lines-h">
+  <h2 id="lines-h">The demo, line by line</h2>
+  <p class="sub">The five lines from the video as separate files.</p>
+  <ol class="lines">
+    <li><strong>1. Juno</strong><audio controls preload="none" src="media/lines/01-juno.wav"></audio></li>
+    <li><strong>2. Atlas</strong><audio controls preload="none" src="media/lines/02-atlas.wav"></audio></li>
+    <li><strong>3. Pixel</strong><audio controls preload="none" src="media/lines/03-pixel.wav"></audio></li>
+    <li><strong>4. Sage</strong><audio controls preload="none" src="media/lines/04-sage.wav"></audio></li>
+    <li><strong>5. Cloned voice</strong><audio controls preload="none" src="media/lines/05-ozzie-clone.wav"></audio></li>
+  </ol>
+</section>
+
+<section aria-labelledby="get-h">
+  <h2 id="get-h">Get it</h2>
+  <p class="sub">macOS 14+ on Apple Silicon, Windows 10/11 and Linux x86_64. After a one-time model download it works offline.</p>
+  <div class="btns" style="justify-content:flex-start;margin-top:0">
+    <a class="btn primary" href="https://github.com/desduvauchelle/zero-labs#get-it">Install instructions</a>
+    <a class="btn" href="https://github.com/desduvauchelle/zero-labs/releases/latest">Latest release</a>
+  </div>
+</section>
+
+<footer>
+  <p>ZeroLabs is MIT licensed. Voice model: Qwen3-TTS (Apache-2.0). <a href="https://github.com/desduvauchelle/zero-labs/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
+  <p>ZeroLabs is an independent open-source project and is not affiliated with other products or companies using similar names.</p>
+</footer>
+
+</div>
+</body>
+</html>
