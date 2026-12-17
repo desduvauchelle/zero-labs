@@ -18,12 +18,12 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download%20for%20Mac%20(Apple%20Silicon)-5b5bd6?style=for-the-badge&logo=apple&logoColor=white"></a>
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip"><img alt="Download for Windows" src="https://img.shields.io/badge/Windows-555555?style=for-the-badge"></a>
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz"><img alt="Download for Linux" src="https://img.shields.io/badge/Linux-555555?style=for-the-badge"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip"><img height="40" alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download%20for%20Mac-5b5bd6?style=for-the-badge&logo=apple&logoColor=white"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip"><img height="40" alt="Download for Windows" src="https://img.shields.io/badge/Windows-555555?style=for-the-badge"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz"><img height="40" alt="Download for Linux" src="https://img.shields.io/badge/Linux-555555?style=for-the-badge"></a>
 </p>
 
-<p align="center"><sub>Mac: after downloading, see <a href="#macos">the two-step first open</a>. Windows and Linux need <code>uv</code> installed first.</sub></p>
+<p align="center"><sub>Mac: Apple Silicon only. After downloading, see <a href="#macos">first open on a Mac</a> (you click "Open Anyway" once). Windows and Linux need <code>uv</code> installed first.</sub></p>
 
 <p align="center"><img src="docs/media/zerolabs-demo.gif" width="820" alt="ZeroLabs generating speech: text typed, a voice picked, Generate pressed, the result played and exported"></p>
 
@@ -43,7 +43,7 @@
 | Atlas | Deep and steady | [▶ play](https://desduvauchelle.github.io/zero-labs/#atlas) · [download](https://desduvauchelle.github.io/zero-labs/media/presets/atlas.wav) |
 | Pixel | Bright and playful | [▶ play](https://desduvauchelle.github.io/zero-labs/#pixel) · [download](https://desduvauchelle.github.io/zero-labs/media/presets/pixel.wav) |
 | Sage | Soft and thoughtful | [▶ play](https://desduvauchelle.github.io/zero-labs/#sage) · [download](https://desduvauchelle.github.io/zero-labs/media/presets/sage.wav) |
-| A clone | From a short sample | [▶ play](https://desduvauchelle.github.io/zero-labs/#cloning) · [download](https://desduvauchelle.github.io/zero-labs/media/lines/05-ozzie-clone.wav) |
+| A clone | From a short sample | [▶ play](https://desduvauchelle.github.io/zero-labs/#clone-output) · [download](https://desduvauchelle.github.io/zero-labs/media/lines/05-ozzie-clone.wav) |
 
 Audio only: [mp3, 36 s](https://desduvauchelle.github.io/zero-labs/media/zerolabs-demo.mp3) (plays in the browser).
 
@@ -71,15 +71,15 @@ Needs macOS 14 or newer on Apple Silicon (M1 or later). Intel Macs are not suppo
 
 If you are comfortable with Terminal, this does the same thing in one line: `xattr -dr com.apple.quarantine /Applications/ZeroLabs.app`
 
-Honest note: the maintainers have not yet tested this exact on-screen Gatekeeper flow for a browser download. The Terminal install below has been tested.
+Not yet tested: this exact on-screen Gatekeeper flow for a browser download. The Terminal install below has been tested.
 
 #### Option 2: install from Terminal (no Gatekeeper prompt)
 
 Paste this into Terminal. It installs the app and opens it:
 
 ```sh
-curl -fL -o /tmp/zerolabs.zip \
-  https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip
+URL=https://github.com/desduvauchelle/zero-labs/releases/latest/download
+curl -fL -o /tmp/zerolabs.zip "$URL/ZeroLabs-macos-arm64.zip"
 ditto -x -k /tmp/zerolabs.zip /Applications
 open /Applications/ZeroLabs.app
 ```
@@ -108,8 +108,8 @@ First run: installs the Python environment (1 to 1.5 GB on CPU), then offers a 2
 Needs Linux x86_64, [`uv`](https://docs.astral.sh/uv/getting-started/installation/) installed once, 8 GB RAM (16 GB recommended) and about 5 GB free disk.
 
 ```sh
-curl -fL -o ZeroLabs-linux.tar.gz \
-  https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz
+URL=https://github.com/desduvauchelle/zero-labs/releases/latest/download
+curl -fL -o ZeroLabs-linux.tar.gz "$URL/ZeroLabs-linux.tar.gz"
 tar xzf ZeroLabs-linux.tar.gz
 cd ZeroLabs && ./run.sh
 ```
@@ -178,12 +178,12 @@ Every release candidate is installed from the release archive on clean GitHub-ho
 
 CPU generation is slower than real time. Real Macs are much faster than that small VM: measured in the app on an Apple M5 Pro MacBook (64 GB), a 6 s sentence takes about 2.1 s once the model is loaded, roughly 3 times faster than real time. The first generation after launch also loads the model and took about 11 s.
 
-**First-time-user run on a real Mac.** The published v0.1.0 download was installed and used the way a new user would, on an Apple M5 Pro with macOS 27: install, one-time setup, model download (about 65 s), all four voices (about 2 to 2.5 s for 5 s of audio once the model is loaded; the first generation took 14 s including the model load), playback, WAV export through the save dialog, cloning from a synthetic sample, deleting the clone, and relaunch (the app was ready again in under 2 s).
+**First-time-user run on a real Mac.** The published download (v0.1.0, and again v0.1.1) was installed and used the way a new user would, on an Apple M5 Pro with macOS 27: install, one-time setup (about 14 s), model download (about 65 s), all four voices, playback, WAV export through the save dialog, cloning from a synthetic sample, deleting the clone, and relaunch (ready again in under 2 s). Once the model is loaded, 5 s of audio took about 2 to 2.5 s on an idle machine and 3 to 5 s while the machine was busy with other work. The first generation after launch took about 14 s including the model load. Exported files were transcribed back and matched the typed text.
 
 **Not verified yet:**
 
 - The on-screen Gatekeeper "Open Anyway" flow for a browser download. The Terminal install was tested.
-- Choosing the clone file through the macOS file picker. Automation only got as far as the picker opening; the file was then supplied programmatically.
+- Choosing the clone file by clicking through the macOS file picker. The picker opens, but the test automation could not select a file or close it, so the file was supplied programmatically. A person has not yet clicked through it.
 - macOS 14 to 26. Only macOS 27 was used.
 - The Cmd+Enter shortcut.
 - The NVIDIA GPU (CUDA) path. There is no GPU test machine.
