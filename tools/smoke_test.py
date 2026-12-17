@@ -75,12 +75,12 @@ def validate_wav(data: bytes, expect_rate: int = 24000, min_s: float = 0.5, max_
 
 # ---- server handle ---------------------------------------------------------------------------------------
 class Server:
-    def __init__(self, python, data_dir: Path, err_path: Path, port: int):
+    def __init__(self, python, data_dir: Path, err_path: Path, port: int, presets_dir: Path | None = None):
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT / "server"), os.environ.get("PYTHONPATH")])), PYTHONUTF8="1", PYTHONUNBUFFERED="1",
                    HF_HUB_DISABLE_SYMLINKS_WARNING="1")
         env.setdefault("VOICEAPP_FAULTHANDLER_SECONDS", "240")  # if the server hangs, its log gets a stack dump of every thread
         args = [python, "-m", "voiceapp", "--port", str(port), "--data-dir", str(data_dir), "--web-dir", str(ROOT / "web"),
-                "--presets-dir", str(ROOT / "voices" / "presets"), "--product", str(ROOT / "product.json")]
+                "--presets-dir", str(presets_dir or (ROOT / "voices" / "presets")), "--product", str(ROOT / "product.json")]
         self.err_path = err_path
         self.err_file = open(err_path, "wb")
         self.proc = subprocess.Popen(args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err_file)

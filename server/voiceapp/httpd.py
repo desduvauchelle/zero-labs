@@ -4,6 +4,7 @@ import hmac
 import json
 import mimetypes
 import re
+import socketserver
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,14 @@ class Server(ThreadingHTTPServer):
     def __init__(self, addr, app: App):
         self.app = app
         super().__init__(addr, Handler)
+
+    def server_bind(self):
+        # http.server.HTTPServer.server_bind calls socket.getfqdn(), a reverse DNS lookup that took 35 s on the
+        # hosted macOS CI runner (and can stall on any machine with slow DNS) before the server could start.
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = port
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -1,0 +1,58 @@
+name: Presets
+
+# Generates the bundled preset voices and their previews. Fully synthetic: Qwen3-TTS 1.7B VoiceDesign (Apache-2.0)
+# designs each voice from a text description; no real speaker is involved. Manual only; the result is the
+# `presets` artifact, which is committed to voices/presets/ by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  presets:
+    name: presets (ubuntu-latest, CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VOICEAPP_DATA_DIR: ${{ github.workspace }}/../zl-data
+      HF_HOME: ${{ github.workspace }}/../hf-home
+      VOICEAPP_HF_HOME: ${{ github.workspace }}/../hf-home
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Free disk space (the VoiceDesign model alone is 4.5 GB, plus PyTorch)
+        run: |
+          df -h /
+          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 40 ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+            df -h /
+          fi
+      - name: Install the app environment with the real launcher (torch CPU + qwen-tts)
+        run: ./run.sh --cpu --setup-only
+      - name: Throwaway venv with faster-whisper (never the app's venv)
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/whisper-venv"
+          uv pip install --python "$RUNNER_TEMP/whisper-venv/bin/python" faster-whisper
+      - name: Design the voices, then generate the previews through the app server
+        env:
+          PYTHONUNBUFFERED: "1"
+          PYTHONUTF8: "1"
+        run: |
+          "$VOICEAPP_DATA_DIR/venv/bin/python" tools/make_presets.py --out voices/presets \
+            --whisper-python "$RUNNER_TEMP/whisper-venv/bin/python" --report presets-report.json --takes-dir presets-takes
+      - name: Validate the files
+        if: always()
+        run: |
+          ls -lR voices/presets || true
+          du -sh voices/presets || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: presets
+          path: |
+            voices/presets
+            presets-report.json
+            preview-server.log
+            presets-takes
+          if-no-files-found: error
