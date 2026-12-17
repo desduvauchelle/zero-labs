@@ -140,10 +140,29 @@ def main(argv=None) -> int:
                     sys.stdin.buffer.read()  # blocks until the parent closes the pipe
                 except Exception:
                     pass
-            log("stdin_closed")
-            shutdown()
+            try:
+                log("stdin_closed")
+            finally:
+                shutdown()
 
         threading.Thread(target=watch, daemon=True, name="stdin-watch").start()
+
+        if os.name == "posix":
+            # Second line of defence: if the parent dies without closing our stdin (or something else holds the
+            # pipe's write end open), we are re-parented (to launchd/init) and getppid() changes.
+            parent = os.getppid()
+
+            def watch_parent():
+                while True:
+                    time.sleep(1.0)
+                    if os.getppid() != parent:
+                        try:
+                            log("parent_gone", old_ppid=parent, new_ppid=os.getppid())
+                        finally:
+                            shutdown()
+                        return
+
+            threading.Thread(target=watch_parent, daemon=True, name="parent-watch").start()
 
     log("starting", backend=backend.name, model_ready=models.ready, data_dir=str(data_dir), hf_home=str(hf_home))
     print("READY " + json.dumps({"port": port, "token": token}), flush=True)

@@ -55,7 +55,8 @@ After the model is present the server sets `HF_HUB_OFFLINE=1`.
 
 On start it prints exactly one line to stdout: `READY {"port": 51234, "token": "<random hex>"}` and then
 only logs to stderr. It exits when stdin reaches EOF (the app closes the pipe on quit) or on SIGTERM.
-`--no-stdin-watch` disables the EOF exit (used by `run.sh`).
+On POSIX it also exits within about a second when its parent process disappears (re-parenting is detected with
+`getppid()`), as a second line of defence for a hard-killed app. `--no-stdin-watch` disables both (used by `run.sh`).
 
 Security: requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` get 403. Every
 `/api/` request must carry the token, as header `X-Token` or query `?token=` (needed for `<audio src>`);

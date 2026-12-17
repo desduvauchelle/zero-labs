@@ -108,13 +108,18 @@ function setConnectionLost(lost) {
 
 // ---------- platform / backend ----------
 const isMac = () => (state.status?.platform || "darwin") === "darwin";
+const cloneFormats = () => (isMac() ? "wav, mp3, m4a, aiff or flac" : "wav, mp3, flac or ogg");
 const place = () => (isMac() ? "this Mac" : "this computer");
 function applyPlatform(s) {
   document.querySelectorAll("[data-mac]").forEach((el) => {
     if (el.dataset.orig == null) el.dataset.orig = el.textContent;
     el.textContent = isMac() ? el.dataset.orig : el.dataset.orig.replaceAll("this Mac", "this computer");
   });
-  $("formats").textContent = isMac() ? "wav, mp3, m4a, aiff, flac or ogg" : "wav, mp3, flac or ogg";
+  $("formats").textContent = cloneFormats();
+  // Picker filter only. macOS also lists ogg/opus: newer macOS versions decode them, older ones answer audio_unreadable.
+  $("cloneFile").accept = isMac()
+    ? "audio/*,.wav,.mp3,.m4a,.aiff,.aif,.flac,.caf,.ogg,.opus"
+    : "audio/*,.wav,.mp3,.flac,.ogg,.opus";
   $("shortcut").textContent = isMac() ? "\u2318\u21B5" : "Ctrl+\u21B5";
   const b = s.backend, chip = $("engineChip");
   if (b) {
@@ -433,11 +438,11 @@ const CLONE_ERRORS = {
   consent_required: ["consent", "Please tick the box to confirm this is your own voice or that you have the speaker's permission."],
   name_required: ["name", "Give the voice a name of 1 to 40 characters."],
   transcript_required: ["transcript", "Type what is said in the clip, word for word. It needs at least 3 words."],
-  audio_unreadable: ["file", "This file could not be read as audio. Try a wav, mp3, m4a, aiff or flac clip."],
+  audio_unreadable: ["file", () => `This file could not be read as audio. Try a ${cloneFormats().replace(" or ", " or a ")} clip.`],
   audio_too_short: ["file", "This clip is shorter than 3 seconds. Use a clip of 5 to 20 seconds."],
   audio_too_long: ["file", "This clip is longer than 30 seconds. Use a clip of 5 to 20 seconds."],
   audio_silent: ["file", "This clip sounds silent. Check the recording and try another one."],
-  file_too_large: ["file", "This file is larger than 25 MB. Use a shorter clip or a compressed format such as m4a."],
+  file_too_large: ["file", "This file is larger than 25 MB. Use a shorter clip or a compressed format such as mp3."],
 };
 let cloneFile = null;
 function setFieldError(field, msg) {
@@ -488,7 +493,7 @@ async function submitClone(ev) {
     toast(`Voice "${r.voice.name}" is ready and selected.`, "info");
   } catch (e) {
     const known = CLONE_ERRORS[e.code];
-    if (known) setFieldError(known[0], known[1]);
+    if (known) setFieldError(known[0], typeof known[1] === "function" ? known[1]() : known[1]);
     else $("cloneGeneral").textContent = e.code === "connection_lost" ? e.message : `${e.message}`;
   } finally {
     btn.disabled = false; btn.textContent = "Create voice";
