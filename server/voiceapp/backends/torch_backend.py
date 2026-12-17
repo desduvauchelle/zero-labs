@@ -107,6 +107,7 @@ class TorchBackend(Backend):
     # ---- load -----------------------------------------------------------------------------
     def load(self) -> None:
         t0 = time.perf_counter()
+        log("torch_load_begin")
         try:
             import torch
         except Exception as e:
@@ -118,6 +119,7 @@ class TorchBackend(Backend):
             raise ApiError(500, "backend_unavailable",
                            f"The Qwen3-TTS package could not be imported ({type(e).__name__}: {e}). "
                            f"Pip package: qwen-tts==0.1.1 (plus its dependencies). {_IMPORT_HINT}")
+        log("torch_imports_done", seconds=round(time.perf_counter() - t0, 2))
         from huggingface_hub import snapshot_download
 
         device = self._resolve_device(torch)

@@ -104,6 +104,9 @@ jobs:
                   print(label, "rc", r.returncode, "in", round(time.time() - t, 1), "s", r.stderr.strip()[:300], flush=True)
               except subprocess.TimeoutExpired:
                   print(label, "TIMED OUT after 60 s (afconvert hangs on this runner)", flush=True)
+          import socket
+          t = time.time(); name = socket.getfqdn("127.0.0.1"); print("socket.getfqdn('127.0.0.1') ->", name, "in", round(time.time() - t, 1), "s", flush=True)
+          t = time.time(); socket.gethostname(); print("gethostname in", round(time.time() - t, 1), "s", flush=True)
           PY
       - name: pytest -m "not real"
         shell: bash

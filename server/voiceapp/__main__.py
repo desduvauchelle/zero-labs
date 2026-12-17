@@ -37,6 +37,16 @@ def main(argv=None) -> int:
 
     from .errors import log
 
+    # Diagnostics for hangs (used by CI): dump every thread's stack to stderr every N seconds.
+    try:
+        dump_every = float(os.environ.get("VOICEAPP_FAULTHANDLER_SECONDS", "0") or 0)
+    except ValueError:
+        dump_every = 0
+    if dump_every > 0:
+        import faulthandler
+
+        faulthandler.dump_traceback_later(dump_every, repeat=True, file=sys.stderr)
+
     try:
         product = json.loads(Path(args.product).read_text(encoding="utf-8"))
         product["name"], product["slug"]

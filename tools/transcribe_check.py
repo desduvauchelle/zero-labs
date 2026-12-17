@@ -33,6 +33,29 @@ def match_score(want: str, heard: str) -> float:
     return sum(b.size for b in sm.get_matching_blocks()) / len(w)
 
 
+def load_16k(path: Path):
+    """Decode a PCM WAV ourselves and resample to 16 kHz float32. faster-whisper's own file decoding goes through PyAV,
+    whose newest releases break it (TypeError: open() got an unexpected keyword argument 'metadata_errors')."""
+    import wave
+
+    import numpy as np
+
+    with wave.open(str(path), "rb") as w:
+        ch, width, rate, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+        raw = w.readframes(n)
+    if width != 2:
+        raise ValueError(f"{path.name}: expected 16-bit PCM, got {width * 8}-bit")
+    x = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    if ch > 1:
+        x = x.reshape(-1, ch).mean(axis=1)
+    if rate != 16000:
+        spec = np.fft.rfft(x)
+        m = int(round(len(x) * 16000 / rate))
+        spec = spec[: m // 2 + 1] if m < len(x) else np.pad(spec, (0, m // 2 + 1 - len(spec)))
+        x = (np.fft.irfft(spec, m) * (m / len(x))).astype(np.float32)
+    return x
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dir", required=True, help="directory with the WAVs and texts.json")
@@ -58,7 +81,7 @@ def main() -> int:
             rows.append({"file": name, "want": want, "heard": "", "score": 0.0, "error": "missing WAV"})
             bad.append(name)
             continue
-        segs, info = model.transcribe(str(p), language="en", beam_size=5)
+        segs, info = model.transcribe(load_16k(p), language="en", beam_size=5)
         heard = " ".join(s.text.strip() for s in segs).strip()
         score = match_score(want, heard)
         rows.append({"file": name, "want": want, "heard": heard, "score": round(score, 3), "audio_seconds": round(info.duration, 2)})

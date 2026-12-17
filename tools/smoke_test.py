@@ -78,6 +78,7 @@ class Server:
     def __init__(self, python, data_dir: Path, err_path: Path, port: int):
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT / "server"), os.environ.get("PYTHONPATH")])), PYTHONUTF8="1", PYTHONUNBUFFERED="1",
                    HF_HUB_DISABLE_SYMLINKS_WARNING="1")
+        env.setdefault("VOICEAPP_FAULTHANDLER_SECONDS", "240")  # if the server hangs, its log gets a stack dump of every thread
         args = [python, "-m", "voiceapp", "--port", str(port), "--data-dir", str(data_dir), "--web-dir", str(ROOT / "web"),
                 "--presets-dir", str(ROOT / "voices" / "presets"), "--product", str(ROOT / "product.json")]
         self.err_path = err_path
@@ -278,7 +279,7 @@ def synthetic_reference(path: Path) -> str:
 
 def generate_and_check(run: Run, srv: Server, label: str, voice_id: str, out_dir: Path, text: str):
     t0 = time.perf_counter()
-    body = api_ok(srv.request("POST", "/api/generate", {"text": text, "voice_id": voice_id}, timeout=3600), 200, f"generate {label}")
+    body = api_ok(srv.request("POST", "/api/generate", {"text": text, "voice_id": voice_id}, timeout=1200), 200, f"generate {label}")
     wall = time.perf_counter() - t0
     for k in ("id", "audio_url", "elapsed_seconds", "audio_seconds", "sample_rate"):
         expect(k in body, f"generate response lacks {k!r}: {body}")
