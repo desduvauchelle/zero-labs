@@ -207,9 +207,8 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          EXTRA=""
-          if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
-          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+          # No --allow-no-presets: the archive must contain the bundled voices; every preset and a clone are generated with.
+          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40
       - name: Transcription check (faster-whisper in a SEPARATE throwaway venv, never the app's)
         if: always() && hashFiles('smoke-out/texts.json') != ''
         shell: bash
@@ -274,9 +273,8 @@ jobs:
       - name: Smoke test
         working-directory: app/${{ steps.extract.outputs.dir }}
         run: |
-          EXTRA=""
-          if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
-          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+          # No --allow-no-presets: the archive must contain the bundled voices; every preset and a clone are generated with.
+          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40
       - name: Transcription check (faster-whisper in a SEPARATE throwaway venv, never the app's)
         continue-on-error: true
         if: always() && hashFiles('smoke-out/texts.json') != ''
