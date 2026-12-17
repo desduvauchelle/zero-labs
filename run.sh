@@ -117,7 +117,7 @@ if [ ! -f "$MARKER" ] || [ "$(cat "$MARKER")" != "$WANT_MARKER" ]; then
     CHECK='import mlx.core, mlx_audio.tts.utils; print("mlx ok")'
   else
     uv pip install --python "$VENV_PY" "torch==2.11.0" "torchaudio==2.11.0" \
-      --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple
+      --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
     uv pip install --python "$VENV_PY" -r "${REQ_FILES[0]}"
     uv pip install --python "$VENV_PY" --no-deps -r "${REQ_FILES[1]}"
     CHECK='import torch, qwen_tts; print("torch", torch.__version__, "cuda available:", torch.cuda.is_available())'

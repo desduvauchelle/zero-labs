@@ -119,7 +119,7 @@ if ($Have -ne $WantMarker) {
     if (Test-Path $Marker) { Remove-Item -Force $Marker }
     Write-Host "Installing dependencies (torch, $Flavour) - first run only, needs internet; this can take several minutes ..."
     Invoke-Native 'Installing PyTorch' 'uv' @('pip', 'install', '--python', $VenvPy, 'torch==2.11.0', 'torchaudio==2.11.0',
-        '--index-url', $TorchIndex, '--extra-index-url', 'https://pypi.org/simple')
+        '--index-url', $TorchIndex, '--extra-index-url', 'https://pypi.org/simple', '--index-strategy', 'unsafe-best-match')
     Invoke-Native 'Installing dependencies' 'uv' @('pip', 'install', '--python', $VenvPy, '-r', $MainReq)
     Invoke-Native 'Installing qwen-tts' 'uv' @('pip', 'install', '--python', $VenvPy, '--no-deps', '-r', $NoDepsReq)
     Write-Host 'Checking the installation ...'

@@ -28,7 +28,7 @@ copy_common() { # <dest dir>
       echo "warning: $dir/ does not exist yet, not included" >&2
     fi
   done
-  cp tools/smoke_test.py "$d/tools/"
+  cp tools/smoke_test.py tools/launcher_check.py tools/transcribe_check.py "$d/tools/"
   cp product.json requirements-torch.txt requirements-torch-nodeps.txt "$d/"
   for f in requirements-torch-*.lock LICENSE* THIRD_PARTY_NOTICES* README.md "$@"; do
     [ -e "$f" ] && cp -R "$f" "$d/" || echo "warning: $f not found, not included" >&2
