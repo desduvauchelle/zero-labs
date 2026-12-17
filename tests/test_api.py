@@ -211,6 +211,10 @@ def test_model_download_runs_in_a_child_process_and_reports_errors(tmp_path):
     """The download worker is a separate process (so Hugging Face's pooled sockets die with it).
     An invalid repo id fails inside it before any network call; the failure must reach the model state."""
     import time
+
+    import pytest
+
+    pytest.importorskip("huggingface_hub")  # the unit CI job installs only the test requirements
     from voiceapp.model_store import ModelStore
 
     class StubBackend:
