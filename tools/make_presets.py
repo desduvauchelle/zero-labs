@@ -85,7 +85,9 @@ def design_references(a, report: dict) -> dict:
     import torch
     from qwen_tts import Qwen3TTSModel
 
-    log(f"disk before the model download: {disk_report(os.environ.get('HF_HOME', str(Path.home())))}")
+    hf_home = Path(os.environ.get("HF_HOME") or (Path.home() / ".cache" / "huggingface"))
+    hf_home.mkdir(parents=True, exist_ok=True)
+    log(f"disk before the model download: {disk_report(str(hf_home))}")
     t = time.time()
     from huggingface_hub import snapshot_download
 
