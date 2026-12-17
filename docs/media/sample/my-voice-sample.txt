@@ -1,0 +1,1 @@
+Right, this is my sample clip. I am reading one calm sentence so the model can learn how my voice sounds, nothing more.
