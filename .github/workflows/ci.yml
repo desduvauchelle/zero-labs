@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -32,6 +32,79 @@ jobs:
         run: |
           uv venv --python 3.12 .venv
           uv pip install --python .venv -r requirements-test.txt
+      - name: afconvert diagnostics (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          .venv/bin/python - <<'PY'
+          import subprocess, sys, time
+          sys.path.insert(0, "server")
+          import numpy as np
+          from voiceapp import audio
+          audio.write_wav("/tmp/a.wav", (0.3 * np.sin(2 * np.pi * 180 * np.arange(144000) / 24000)).astype("float32"))
+          for label, cmd in [("wav->m4a", ["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "/tmp/a.wav", "/tmp/a.m4a"]),
+                             ("wav->wav", ["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16@24000", "-c", "1", "/tmp/a.wav", "/tmp/b.wav"])]:
+              t = time.time()
+              try:
+                  r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                  print(label, "rc", r.returncode, "in", round(time.time() - t, 1), "s", r.stderr.strip()[:300], flush=True)
+              except subprocess.TimeoutExpired:
+                  print(label, "TIMED OUT after 60 s (afconvert hangs on this runner)", flush=True)
+          PY
+      - name: pytest -m "not real"
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONPATH: server
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          "$PY" -X faulthandler -m pytest -v -m "not real" -ra -o faulthandler_timeout=120
+      - name: shellcheck (Linux only)
+        if: runner.os == 'Linux'
+        run: shellcheck run.sh tools/make_archives.sh tools/gen_torch_locks.sh
+      - name: Script syntax
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ "$RUNNER_OS" = "Windows" ] && PY=.venv/Scripts/python.exe
+          "$PY" -m py_compile tools/smoke_test.py tools/launcher_check.py
+          bash -n run.sh
+
+  # macOS unit tests run as their own job so a slow hosted macOS runner does not hold up the package and runtime jobs.
+  unit-macos:
+    name: unit (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Python 3.12 environment with the test requirements
+        shell: bash
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv -r requirements-test.txt
+      - name: afconvert diagnostics (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          .venv/bin/python - <<'PY'
+          import subprocess, sys, time
+          sys.path.insert(0, "server")
+          import numpy as np
+          from voiceapp import audio
+          audio.write_wav("/tmp/a.wav", (0.3 * np.sin(2 * np.pi * 180 * np.arange(144000) / 24000)).astype("float32"))
+          for label, cmd in [("wav->m4a", ["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "/tmp/a.wav", "/tmp/a.m4a"]),
+                             ("wav->wav", ["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16@24000", "-c", "1", "/tmp/a.wav", "/tmp/b.wav"])]:
+              t = time.time()
+              try:
+                  r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                  print(label, "rc", r.returncode, "in", round(time.time() - t, 1), "s", r.stderr.strip()[:300], flush=True)
+              except subprocess.TimeoutExpired:
+                  print(label, "TIMED OUT after 60 s (afconvert hangs on this runner)", flush=True)
+          PY
       - name: pytest -m "not real"
         shell: bash
         env:

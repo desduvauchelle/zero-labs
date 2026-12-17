@@ -131,7 +131,7 @@ def test_import_valid_and_delete(server):
 def test_import_m4a(server):
     t = server.tmp
     audio.write_wav(t / "a.wav", tone(6))
-    subprocess.run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", str(t / "a.wav"), str(t / "a.m4a")], check=True, capture_output=True)
+    subprocess.run(["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", str(t / "a.wav"), str(t / "a.m4a")], check=True, capture_output=True, timeout=60)
     import base64
     body = {"name": "M4A", "transcript": "some words in an m4a clip", "consent": True, "filename": "a.m4a",
             "audio_base64": base64.b64encode((t / "a.m4a").read_bytes()).decode()}
