@@ -89,12 +89,14 @@ final class AppModel: ObservableObject {
             args = ["-m", "voiceapp"] + common
         }
         let sp = ServerProcess()
+        sp.logFile = paths.serverLog
+        let logHint = "\nThe engine's log is saved at \((paths.serverLog.path as NSString).abbreviatingWithTildeInPath)"
         sp.onExit = { [weak self] code, tail in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.server === sp else { return }
                     self.phase = .problem(title: "The speech engine stopped",
-                                          message: "The background process exited unexpectedly (status \(code)).", tail: tail)
+                                          message: "The background process exited unexpectedly (status \(code))." + logHint, tail: tail)
                 }
             }
         }
@@ -105,7 +107,7 @@ final class AppModel: ObservableObject {
             phase = .running
         } catch let e as ServerStartError {
             server = nil
-            phase = .problem(title: "The speech engine did not start", message: e.message, tail: e.tail)
+            phase = .problem(title: "The speech engine did not start", message: e.message + logHint, tail: e.tail)
         } catch {
             server = nil
             phase = .problem(title: "The speech engine did not start", message: error.localizedDescription, tail: [])

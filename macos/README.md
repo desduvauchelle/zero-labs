@@ -7,7 +7,7 @@ Name, slug, bundle id and version come from the repo's `product.json`; nothing i
 
     ./build-app.sh                       # ad-hoc signed -> build/<Name>.app
     ./build-app.sh --sign "Developer ID Application: ..."   # hardened runtime + timestamp
-    ./package.sh                         # build/<slug>-<version>-macos-arm64.zip + SHA-256
+    ./package.sh                         # build/<Name>-macos-arm64.zip + SHA-256
 
 The script bundles `server/`, `web/`, `voices/`, `requirements-mlx.txt`, `requirements-mlx.lock` (if present),
 `product.json`, `LICENSE*`, `THIRD_PARTY_NOTICES*`, and a pinned `uv` (version and SHA-256 are at the top of
@@ -28,6 +28,7 @@ The script bundles `server/`, `web/`, `voices/`, `requirements-mlx.txt`, `requir
    child (stdin closed, then SIGTERM, then SIGKILL).
 
 Data dir: `~/Library/Application Support/<slug>/`, or `VOICEAPP_DATA_DIR`.
+The server's stderr is also kept in `<data>/logs/server.log` (cut down to the last ~1 MB at each start; the "engine stopped" screen names this path).
 
 ## Debug / test environment variables
 

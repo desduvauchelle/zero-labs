@@ -205,3 +205,26 @@ def test_resample_and_trim():
     assert abs(len(y) - 24000) <= 2
     padded = np.concatenate([np.zeros(24000, np.float32), tone(1), np.zeros(24000, np.float32)])
     assert len(audio.trim_silence(padded)) < 24000 * 1.3
+
+
+def test_model_download_runs_in_a_child_process_and_reports_errors(tmp_path):
+    """The download worker is a separate process (so Hugging Face's pooled sockets die with it).
+    An invalid repo id fails inside it before any network call; the failure must reach the model state."""
+    import time
+    from voiceapp.model_store import ModelStore
+
+    class StubBackend:
+        repo_ids = ["not a valid repo id!!"]
+        model_id = "stub"
+
+        def check_snapshot(self, repo_id, snap):
+            return True
+
+    store = ModelStore(tmp_path, StubBackend())
+    store.start_download()
+    deadline = time.time() + 60
+    while store.snapshot()["state"] == "downloading" and time.time() < deadline:
+        time.sleep(0.2)
+    snap = store.snapshot()
+    assert snap["state"] == "error"
+    assert "look up the model size" in snap["error"]

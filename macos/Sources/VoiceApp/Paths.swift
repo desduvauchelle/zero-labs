@@ -57,6 +57,8 @@ struct AppPaths {
     var pythonInstallDir: URL { dataDir.appendingPathComponent("python", isDirectory: true) }
     var uvCacheDir: URL { dataDir.appendingPathComponent("uv-cache", isDirectory: true) }
     var setupOKFile: URL { venv.appendingPathComponent(".setup-ok") }
+    var logsDir: URL { dataDir.appendingPathComponent("logs", isDirectory: true) }
+    var serverLog: URL { logsDir.appendingPathComponent("server.log") }
     var testHookDir: URL { dataDir.appendingPathComponent("test-hook", isDirectory: true) }
 
     var uvBinary: URL {

@@ -36,6 +36,7 @@
         <div class="progress-fill" id="dlFill"></div>
       </div>
       <p class="muted" id="dlText">Starting…</p>
+      <p class="muted small" id="dlStall" hidden>Still downloading… large files report progress in steps.</p>
       <p class="muted small">You can already listen to the voices below while this runs.</p>
     </div>
     <div id="frError" hidden>
@@ -79,6 +80,7 @@
         Generate <kbd id="shortcut">&#8984;&#8629;</kbd>
       </button>
       <div class="gen-status" id="genStatus" aria-live="polite"></div>
+      <span class="muted small" id="generateHint" aria-live="polite"></span>
     </div>
     <p class="muted small cpu-note" id="cpuNote" hidden>Running on CPU: expect generation to be slower than real time.</p>
   </section>

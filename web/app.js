@@ -169,10 +169,20 @@ function applyStatus(s) {
     else hideBanner("busy");
   }
 }
+const dlLast = { bytes: null, at: 0 };
 function renderModel(m) {
   const intro = m.state === "missing", prog = m.state === "downloading", err = m.state === "error";
   $("firstRun").hidden = m.state === "ready";
   $("frIntro").hidden = !intro; $("frProgress").hidden = !prog; $("frError").hidden = !err;
+  const stall = $("dlStall");
+  if (prog) {
+    const now = performance.now();
+    if (dlLast.bytes !== m.downloaded_bytes) { dlLast.bytes = m.downloaded_bytes; dlLast.at = now; }
+    const stalled = now - dlLast.at >= 8000;
+    stall.hidden = !stalled;
+    $("dlBar").classList.add("active");
+    $("dlBar").classList.toggle("stalled", stalled);
+  } else { dlLast.bytes = null; stall.hidden = true; $("dlBar").classList.remove("active", "stalled"); }
   if (prog) {
     const pct = m.total_bytes ? Math.min(100, (m.downloaded_bytes / m.total_bytes) * 100) : 0;
     $("dlFill").style.width = pct + "%";
@@ -237,7 +247,9 @@ function selectVoice(id) {
 }
 function renderVoices() {
   const grid = $("voices");
-  const focused = document.activeElement?.closest?.(".voice")?.dataset.id;
+  const ae = document.activeElement;
+  const focusedCard = ae?.closest?.("[data-card]");
+  const focused = focusedCard ? { id: focusedCard.dataset.card, role: ae.dataset.role || "radio" } : null;
   grid.replaceChildren();
   if (!state.voices.length) grid.append(h("p", { class: "empty" }, "No voices found."));
   const ready = state.status?.model.state === "ready";
@@ -245,13 +257,18 @@ function renderVoices() {
     const sel = v.id === state.selected;
     const actions = h("div", { class: "voice-actions" });
     if (v.preview_url) {
-      const b = iconBtn("play", `Play preview of ${v.name}`, (e) => { e.stopPropagation(); togglePreview(v, b); });
+      const b = iconBtn("play", `Play preview of ${v.name}`, () => togglePreview(v, b));
+      b.dataset.role = "preview";
       if (previewId === v.id) { b.classList.add("playing"); b.replaceChildren(icon("stop")); }
       actions.append(b);
     }
-    if (v.kind === "clone") actions.append(iconBtn("trash", `Delete ${v.name}`, (e) => { e.stopPropagation(); confirmDelete(v); }));
+    if (v.kind === "clone") {
+      const d = iconBtn("trash", `Delete voice ${v.name}`, () => confirmDelete(v));
+      d.dataset.role = "delete";
+      actions.append(d);
+    }
     const card = h("div", {
-      class: "voice" + (v.kind === "clone" ? " clone" : ""), role: "radio", "aria-checked": String(sel), tabindex: sel || (!state.selected && v === state.voices[0]) ? "0" : "-1",
+      class: "voice", role: "radio", "aria-checked": String(sel), tabindex: sel || (!state.selected && v === state.voices[0]) ? "0" : "-1",
       "data-id": v.id, "aria-label": `${v.name}${v.kind === "clone" ? ", your clone" : ""}. ${v.description || ""}`,
       onclick: () => selectVoice(v.id),
       onkeydown: (e) => {
@@ -263,16 +280,20 @@ function renderVoices() {
           const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
           const n = state.voices[(i + d + state.voices.length) % state.voices.length];
           selectVoice(n.id);
-          grid.querySelector(`[data-id="${n.id}"]`)?.focus();
+          grid.querySelector(`[data-id="${CSS.escape(n.id)}"]`)?.focus();
         }
       },
     },
       h("div", { class: "voice-head" }, h("span", { class: "voice-name", title: v.name }, v.name), v.kind === "clone" ? h("span", { class: "badge" }, "clone") : null),
-      h("div", { class: "voice-desc" }, v.description || ""),
-      actions);
-    grid.append(card);
+      h("div", { class: "voice-desc" }, v.description || ""));
+    // The preview/delete buttons are siblings of the radio, not children: nested interactive
+    // controls inside role=radio are invisible to assistive technology and the keyboard.
+    grid.append(h("div", { class: "voice-card" + (v.kind === "clone" ? " clone" : ""), role: "presentation", "data-card": v.id }, card, actions));
   }
-  if (focused) grid.querySelector(`[data-id="${focused}"]`)?.focus();
+  if (focused) {
+    const c = grid.querySelector(`[data-card="${CSS.escape(focused.id)}"]`);
+    (c?.querySelector(`[data-role="${focused.role}"]`) || c?.querySelector(".voice"))?.focus();
+  }
 }
 
 // delete
@@ -306,10 +327,18 @@ function updateControls() {
   const ready = state.status?.model.state === "ready";
   const ok = ready && n > 0 && $("text").value.length <= MAX_CHARS && !!state.selected && !state.generating;
   $("generateBtn").disabled = !ok;
+  const hint = $("generateHint");
+  let msg = "";
+  if (!state.generating) {
+    if (state.status && !ready) msg = "The voice model is not downloaded yet";
+    else if (n === 0) msg = "Type some text first";
+    else if ($("text").value.length > MAX_CHARS) msg = `Shorten the text to ${MAX_CHARS.toLocaleString("en-US")} characters or fewer`;
+  }
+  hint.textContent = msg;
   $("text").disabled = state.generating;
   $("cloneBtn").disabled = state.generating;
   document.querySelectorAll(".chip").forEach((c) => (c.disabled = state.generating));
-  document.querySelectorAll(".voice").forEach((c) => c.style.pointerEvents = state.generating ? "none" : "");
+  document.querySelectorAll(".voice-card").forEach((c) => c.style.pointerEvents = state.generating ? "none" : "");
   document.querySelectorAll(".voice").forEach((c) => c.setAttribute("aria-disabled", String(state.generating)));
 }
 
@@ -360,7 +389,10 @@ function showResult(entry, autoplay) {
   $("result").hidden = false;
   const speed = entry.elapsed_seconds > 0 ? entry.audio_seconds / entry.elapsed_seconds : 0;
   const speedTxt = speed >= 1 ? `${speed.toFixed(1)}× faster than real time` : `${speed.toFixed(2)}× real time (slower than real time)`;
-  $("elapsed").textContent = `Generated in ${entry.elapsed_seconds.toFixed(2)} s · ${entry.audio_seconds.toFixed(1)} s of audio · ${speedTxt}`;
+  // A cold generation also loads the model: the elapsed time is real, but it is not a speed figure.
+  $("elapsed").textContent = entry.included_model_load
+    ? `Generated in ${entry.elapsed_seconds.toFixed(1)} s (including the one-time model load) · ${entry.audio_seconds.toFixed(1)} s of audio`
+    : `Generated in ${entry.elapsed_seconds.toFixed(2)} s · ${entry.audio_seconds.toFixed(1)} s of audio · ${speedTxt}`;
   $("resultMeta").textContent = `${entry.voiceName} · ${entry.chars} characters${entry.included_model_load ? " · including model load" : ""}`;
   $("exportStatus").textContent = "";
   const a = audio();
@@ -375,6 +407,7 @@ function syncPlayer() {
   const seek = $("seek");
   if (!seek.matches(":active")) seek.value = dur ? Math.round((a.currentTime / dur) * 1000) : 0;
   seek.style.setProperty("--p", seek.value / 10 + "%");
+  seek.setAttribute("aria-valuetext", `${fmtTime(a.currentTime)} of ${fmtTime(dur)}`);
   $("time").textContent = `${fmtTime(a.currentTime)} / ${fmtTime(dur)}`;
   const playing = !a.paused && !a.ended;
   $("player").classList.toggle("is-playing", playing);

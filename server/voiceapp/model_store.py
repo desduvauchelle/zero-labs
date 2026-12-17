@@ -1,6 +1,8 @@
 """Model presence check and resumable background download from Hugging Face. Repos come from the backend."""
 
 import os
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -90,41 +92,52 @@ class ModelStore:
             self._error = message
 
     def _run_download(self) -> None:
+        proc = None
+        stop = threading.Event()
         try:
-            # An offline flag set earlier must not block a repair download.
-            os.environ.pop("HF_HUB_OFFLINE", None)
-            from huggingface_hub import HfApi, constants, snapshot_download
-
-            constants.HF_HUB_OFFLINE = False
-            try:
-                total = 0
-                for repo in self.backend.repo_ids:
-                    info = HfApi().model_info(repo, files_metadata=True)
-                    total += sum((s.size or 0) for s in info.siblings)
-            except Exception as e:
-                self._fail(f"Could not reach Hugging Face to look up the model size ({type(e).__name__}: {e}). Check your internet connection and try again.")
-                return
-            with self._lock:
-                self._total = total
-            log("model_download_start", total_bytes=total, hf_home=str(self.hf_home))
-
-            stop = threading.Event()
+            # The download runs in its own short-lived process (see _hf_download.py) so that the
+            # connections huggingface_hub leaves pooled die with it instead of lingering in the server.
+            env = dict(os.environ)
+            env.pop("HF_HUB_OFFLINE", None)  # an offline flag set earlier must not block a repair download
+            script = str(Path(__file__).with_name("_hf_download.py"))
+            cmd = [sys.executable, "-I", script, str(self.hf_home / "hub"), *self.backend.repo_ids]
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+            total = None
+            error: str | None = None
+            done = False
+            poller: threading.Thread | None = None
 
             def poll():
                 while not stop.wait(0.5):
                     size = sum(_repo_bytes(_repo_dir(self.hf_home, r)) for r in self.backend.repo_ids)
                     with self._lock:
-                        self._downloaded = min(size, total) if total else size
+                        self._downloaded = min(size, self._total) if self._total else size
 
-            threading.Thread(target=poll, daemon=True, name="model-download-poll").start()
-            try:
-                for repo in self.backend.repo_ids:
-                    snapshot_download(repo, cache_dir=str(self.hf_home / "hub"))
-            except Exception as e:
-                self._fail(f"The model download stopped ({type(e).__name__}: {e}). Your progress is kept; start the download again to resume.")
+            for line in proc.stdout:  # type: ignore[union-attr]
+                line = line.strip()
+                if line.startswith("ZL:TOTAL "):
+                    total = int(line.split()[1])
+                    with self._lock:
+                        self._total = total
+                    log("model_download_start", total_bytes=total, hf_home=str(self.hf_home))
+                    poller = threading.Thread(target=poll, daemon=True, name="model-download-poll")
+                    poller.start()
+                elif line.startswith("ZL:ERR_SIZE "):
+                    error = ("Could not reach Hugging Face to look up the model size (" + line[len("ZL:ERR_SIZE "):]
+                             + "). Check your internet connection and try again.")
+                elif line.startswith("ZL:ERR_DL "):
+                    error = ("The model download stopped (" + line[len("ZL:ERR_DL "):]
+                             + "). Your progress is kept; start the download again to resume.")
+                elif line == "ZL:DONE":
+                    done = True
+            code = proc.wait()
+            stop.set()
+            if error:
+                self._fail(error)
                 return
-            finally:
-                stop.set()
+            if code != 0 or not done:
+                self._fail(f"The model download process ended unexpectedly (exit code {code}). Your progress is kept; start the download again to resume.")
+                return
 
             with self._lock:
                 self._state = "missing"  # let refresh() verify the files
@@ -137,6 +150,13 @@ class ModelStore:
             log("model_download_done")
         except Exception as e:  # never leave the state stuck on "downloading"
             self._fail(f"Unexpected download error ({type(e).__name__}: {e}).")
+        finally:
+            stop.set()
+            if proc is not None:
+                if proc.poll() is None:
+                    proc.kill()
+                if proc.stdin:
+                    proc.stdin.close()
 
 
 def _repo_bytes(repo: Path) -> int:
