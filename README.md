@@ -18,9 +18,9 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip"><img height="40" alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download%20for%20Mac-5b5bd6?style=for-the-badge&logo=apple&logoColor=white"></a>
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip"><img height="40" alt="Download for Windows" src="https://img.shields.io/badge/Windows-555555?style=for-the-badge"></a>
-<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz"><img height="40" alt="Download for Linux" src="https://img.shields.io/badge/Linux-555555?style=for-the-badge"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-macos-arm64.zip"><img width="290" alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download%20for%20Mac-5b5bd6?style=for-the-badge&logo=apple&logoColor=white"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-windows.zip"><img width="146" alt="Download for Windows" src="https://img.shields.io/badge/Windows-555555?style=for-the-badge"></a>
+<a href="https://github.com/desduvauchelle/zero-labs/releases/latest/download/ZeroLabs-linux.tar.gz"><img width="104" alt="Download for Linux" src="https://img.shields.io/badge/Linux-555555?style=for-the-badge"></a>
 </p>
 
 <p align="center"><sub>Mac: Apple Silicon only. After downloading, see <a href="#macos">first open on a Mac</a> (you click "Open Anyway" once). Windows and Linux need <code>uv</code> installed first.</sub></p>
