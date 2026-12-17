@@ -39,6 +39,7 @@ Data dir: `~/Library/Application Support/<slug>/`, or `VOICEAPP_DATA_DIR`.
 | `VOICEAPP_RESOURCES`, `VOICEAPP_UV` | use another Resources dir / uv binary |
 | `VOICEAPP_DEBUG=1` | enable the web inspector |
 | `VOICEAPP_TEST_HOOK=1` | enable the test hook below |
+| `VOICEAPP_TEST_EXPORT_DIR=/dir` | only with `VOICEAPP_TEST_HOOK=1`: "Export WAV" skips the save panel and copies into this directory (same copy + `nativeExportResult` path) |
 
 Env vars reach an app started with `open` via `open -g -n --env KEY=VALUE ... <App>.app`.
 `Tests/fake_server.py` is a stdlib stand-in server (`FAKE_DIE_AFTER=<s>` crashes it, `FAKE_NO_READY=1` never says READY).
@@ -51,8 +52,11 @@ Headless setup check (no UI): `<App>.app/Contents/MacOS/<slug> --selftest-setup`
 With `VOICEAPP_TEST_HOOK=1` the app polls `<data>/test-hook/` every 0.4 s:
 - write JS to `in.js` -> it is evaluated in the web view (`await eval(...)`, promises are awaited) and the JSON
   `{"ok":true,"result":...}` / `{"ok":false,"error":...}` appears in `out.json`;
-- `touch snap` -> `snapshot.png` (web view snapshot when running, window contents otherwise);
+- `touch snap` -> `snapshot.png` (web view snapshot at 2x pixels when running, window contents otherwise);
+- write `burst.json` (`{"name","count","interval_ms","width"}`) -> frames `burst/<name>/f00001.png` + `index.txt` (`n epoch_ms`) on a timer, `burst-stop` ends it; used to record real UI animation;
 - `state.json` is rewritten on every phase change: phase, window number (for `screencapture -l`), error text, setup steps.
+
+In test-hook mode the web view also ignores window occlusion and WebKit's hidden-page timer throttling, so a background (covered) window keeps real-time timers and painting.
 
 ## Note
 

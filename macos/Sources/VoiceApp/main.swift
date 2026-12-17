@@ -51,7 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)
             let s = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            s.setEventHandler { NSApp.terminate(nil) }
+            s.setEventHandler { [weak self] in
+                // NSApp.terminate is ignored while a sheet (save/open panel) is open, so stop the server ourselves and
+                // make sure the process really exits.
+                self?.model?.shutdown()
+                NSApp.terminate(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exit(0) }
+            }
             s.resume()
             signalSources.append(s)
         }

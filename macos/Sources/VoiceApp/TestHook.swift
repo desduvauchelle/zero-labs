@@ -10,6 +10,12 @@ final class TestHook {
     private weak var window: NSWindow?
     private var timer: Timer?
     private var busy = false
+    private var burstTimer: Timer?
+    private var burstInFlight = false
+    private var burstIndex = 0
+    private var burstLeft = 0
+    private var burstDir: URL?
+    private let burstQueue = DispatchQueue(label: "burst-writer")
 
     init(model: AppModel, window: NSWindow) {
         self.model = model
@@ -41,8 +47,17 @@ final class TestHook {
     }
 
     private func poll() {
-        guard !busy else { return }
         let fm = FileManager.default
+        // `burst.json` (JSON {"name","count","interval_ms","width"}) -> frames burst/<name>/f00001.png + index.txt ("n epoch_ms"),
+        // taken on a timer independent of this 0.4 s poll; `burst-stop` ends it early. Used to record real UI animation.
+        let burst = dir.appendingPathComponent("burst.json")
+        if fm.fileExists(atPath: burst.path) {
+            if let d = try? Data(contentsOf: burst), let cfg = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { startBurst(cfg) }
+            try? fm.removeItem(at: burst)
+        }
+        let stop = dir.appendingPathComponent("burst-stop")
+        if fm.fileExists(atPath: stop.path) { burstTimer?.invalidate(); burstTimer = nil; try? fm.removeItem(at: stop) }
+        guard !busy else { return }
         let inJS = dir.appendingPathComponent("in.js")
         let snap = dir.appendingPathComponent("snap")
         if fm.fileExists(atPath: inJS.path) {
@@ -68,6 +83,43 @@ final class TestHook {
         }
     }
 
+    private func startBurst(_ cfg: [String: Any]) {
+        guard case .running = model.phase, model.web.hasLoaded else { return }
+        let name = (cfg["name"] as? String) ?? "run"
+        let out = dir.appendingPathComponent("burst").appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: out)
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        burstDir = out; burstIndex = 0; burstLeft = (cfg["count"] as? Int) ?? 100
+        let interval = Double((cfg["interval_ms"] as? Int) ?? 100) / 1000
+        let width = Double((cfg["width"] as? Int) ?? 980)
+        burstTimer?.invalidate()
+        burstTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, let out = self.burstDir else { t.invalidate(); return }
+                if self.burstLeft <= 0 { t.invalidate(); self.burstTimer = nil; return }
+                if self.burstInFlight { return }
+                self.burstInFlight = true
+                let cfg = WKSnapshotConfiguration(); cfg.snapshotWidth = NSNumber(value: width)
+                let stamp = Int64(Date().timeIntervalSince1970 * 1000)
+                self.model.web.webView.takeSnapshot(with: cfg) { image, _ in
+                    MainActor.assumeIsolated {
+                        self.burstInFlight = false
+                        guard let tiff = image?.tiffRepresentation else { return }
+                        self.burstIndex += 1; self.burstLeft -= 1
+                        let n = self.burstIndex
+                        self.burstQueue.async {
+                            if let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+                                try? png.write(to: out.appendingPathComponent(String(format: "f%05d.png", n)))
+                                if let h = try? FileHandle(forWritingTo: out.appendingPathComponent("index.txt")) { h.seekToEndOfFile(); h.write("\(n) \(stamp)\n".data(using: .utf8)!); try? h.close() }
+                                else { try? "\(n) \(stamp)\n".write(to: out.appendingPathComponent("index.txt"), atomically: true, encoding: .utf8) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func snapshot(done: @escaping (Bool) -> Void) {
         let dest = dir.appendingPathComponent("snapshot.png")
         func save(_ rep: NSBitmapImageRep?) -> Bool {
@@ -75,7 +127,9 @@ final class TestHook {
             return (try? png.write(to: dest)) != nil
         }
         if case .running = model.phase, model.web.hasLoaded {
-            model.web.webView.takeSnapshot(with: nil) { image, _ in
+            let cfg = WKSnapshotConfiguration()
+            cfg.snapshotWidth = NSNumber(value: Double(model.web.webView.bounds.width) * 2)  // retina-quality pixels
+            model.web.webView.takeSnapshot(with: cfg) { image, _ in
                 MainActor.assumeIsolated {
                     let rep = image.flatMap { $0.tiffRepresentation }.flatMap { NSBitmapImageRep(data: $0) }
                     done(save(rep))

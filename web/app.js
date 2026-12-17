@@ -246,7 +246,7 @@ function renderVoices() {
     }
     if (v.kind === "clone") actions.append(iconBtn("trash", `Delete ${v.name}`, (e) => { e.stopPropagation(); confirmDelete(v); }));
     const card = h("div", {
-      class: "voice", role: "radio", "aria-checked": String(sel), tabindex: sel || (!state.selected && v === state.voices[0]) ? "0" : "-1",
+      class: "voice" + (v.kind === "clone" ? " clone" : ""), role: "radio", "aria-checked": String(sel), tabindex: sel || (!state.selected && v === state.voices[0]) ? "0" : "-1",
       "data-id": v.id, "aria-label": `${v.name}${v.kind === "clone" ? ", your clone" : ""}. ${v.description || ""}`,
       onclick: () => selectVoice(v.id),
       onkeydown: (e) => {
@@ -262,7 +262,7 @@ function renderVoices() {
         }
       },
     },
-      h("div", { class: "voice-head" }, h("span", { class: "voice-name" }, v.name), v.kind === "clone" ? h("span", { class: "badge" }, "clone") : null),
+      h("div", { class: "voice-head" }, h("span", { class: "voice-name", title: v.name }, v.name), v.kind === "clone" ? h("span", { class: "badge" }, "clone") : null),
       h("div", { class: "voice-desc" }, v.description || ""),
       actions);
     grid.append(card);
@@ -321,9 +321,9 @@ async function generate() {
   const t0 = performance.now();
   const gs = $("genStatus");
   const tick = () => {
-    gs.replaceChildren(h("span", { class: "spinner" }),
+    gs.replaceChildren(...[h("span", { class: "spinner" }),
       `Generating… ${((performance.now() - t0) / 1000).toFixed(1)} s`,
-      loading ? h("span", { class: "note" }, "Loading the model, first run takes a little longer.") : null);
+      loading ? h("span", { class: "note" }, "Loading the model, first run takes a little longer.") : null].filter(Boolean));  // replaceChildren(null) would print "null"
   };
   tick();
   timerId = setInterval(tick, 100);
@@ -332,6 +332,7 @@ async function generate() {
     const entry = { ...r, text, voiceName: voice?.name || r.voice_id };
     state.history.unshift(entry);
     showResult(entry, false);
+    $("result").scrollIntoView({ block: "nearest", behavior: "smooth" }); // the result card can sit below the fold in a 720 px window
     renderHistory();
     refreshStatus();
   } catch (e) {
@@ -394,7 +395,7 @@ function initPlayer() {
 const nativeBridge = () => window.webkit?.messageHandlers?.native;
 window.nativeExportResult = (r) => {
   const el = $("exportStatus");
-  if (r?.ok) el.textContent = `Saved to ${r.path}`;
+  if (r?.ok) el.textContent = `Saved to ${r.display || r.path}`;
   else if (r?.cancelled) el.textContent = "Export cancelled";
   else { el.textContent = ""; toast("Export failed. The file could not be saved."); }
   $("exportBtn").disabled = false;

@@ -9,12 +9,31 @@ final class WebHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessa
     var onLoadFailure: ((String) -> Void)?
     weak var window: NSWindow?
     private(set) var hasLoaded = false
+    private var testActivity: NSObjectProtocol?
 
     init(debug: Bool) {
         let cfg = WKWebViewConfiguration()
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        if ProcessInfo.processInfo.environment["VOICEAPP_TEST_HOOK"] == "1" {
+            // Test hook only: the app is driven while its window is in the background (occluded), where WebKit would throttle
+            // page timers to ~1 Hz and App Nap would slow the process. Keep timers real-time so recorded UI timings are real.
+            let sel = NSSelectorFromString("_setHiddenPageDOMTimerThrottlingEnabled:")
+            if cfg.preferences.responds(to: sel) {
+                typealias SetBool = @convention(c) (AnyObject, Selector, Bool) -> Void
+                unsafeBitCast(cfg.preferences.method(for: sel), to: SetBool.self)(cfg.preferences, sel, false)
+            }
+            testActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "ZeroLabs test hook")
+        }
         webView = WKWebView(frame: .zero, configuration: cfg)
         super.init()
+        if ProcessInfo.processInfo.environment["VOICEAPP_TEST_HOOK"] == "1" {
+            // Test hook only: do not treat a covered window as hidden (WebKit SPI), so the page keeps real-time timers and painting.
+            let sel = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+            if webView.responds(to: sel) {
+                typealias SetBool = @convention(c) (AnyObject, Selector, Bool) -> Void
+                unsafeBitCast(webView.method(for: sel), to: SetBool.self)(webView, sel, false)
+            }
+        }
         cfg.userContentController.add(WeakHandler(self), name: "native")
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -128,6 +147,7 @@ final class WebHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessa
 
     private func reportExport(ok: Bool, path: String?, cancelled: Bool, error: String? = nil) {
         var obj: [String: Any] = ["ok": ok, "path": path as Any? ?? NSNull(), "cancelled": cancelled]
+        if let path { obj["display"] = (path as NSString).abbreviatingWithTildeInPath }  // "~/Music/x.wav" instead of the full home path
         if let error { obj["error"] = error }
         let json = (try? JSONSerialization.data(withJSONObject: obj)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         webView.evaluateJavaScript("window.nativeExportResult && window.nativeExportResult(\(json))", completionHandler: nil)
@@ -150,6 +170,18 @@ final class WebHost: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessa
                 reportExport(ok: false, path: nil, cancelled: false, error: "Server refused the export: \(body)"); return
             }
             let suggested = (obj["suggested_name"] as? String) ?? ((path as NSString).lastPathComponent)
+            // Test-only: with VOICEAPP_TEST_HOOK=1 and VOICEAPP_TEST_EXPORT_DIR set, skip the save panel and copy
+            // into that directory (same copy + nativeExportResult path as a real export).
+            let env = ProcessInfo.processInfo.environment
+            if env["VOICEAPP_TEST_HOOK"] == "1", let dir = env["VOICEAPP_TEST_EXPORT_DIR"], !dir.isEmpty {
+                let fm = FileManager.default
+                try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+                let dest = URL(fileURLWithPath: dir).appendingPathComponent(suggested.lowercased().hasSuffix(".wav") ? suggested : suggested + ".wav")
+                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+                try fm.copyItem(at: URL(fileURLWithPath: path), to: dest)
+                reportExport(ok: true, path: dest.path, cancelled: false)
+                return
+            }
             let panel = NSSavePanel()
             panel.nameFieldStringValue = suggested.lowercased().hasSuffix(".wav") ? suggested : suggested + ".wav"
             panel.allowedContentTypes = [.wav]

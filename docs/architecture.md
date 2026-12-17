@@ -94,6 +94,7 @@ otherwise 401. The UI is opened as `http://127.0.0.1:<port>/?token=<token>` and 
 
 When `window.webkit?.messageHandlers?.native` exists the UI is inside the app:
 - export: `native.postMessage({"type":"export","id":"<output id>"})` → the shell shows a save panel and copies the WAV,
-  then calls `window.nativeExportResult({"ok": bool, "path": str|null, "cancelled": bool})`.
+  then calls `window.nativeExportResult({"ok": bool, "path": str|null, "display": str|null, "cancelled": bool})`
+  (`display` is `path` with the home directory shown as `~`; the UI prints it).
 - import: the UI uses a normal `<input type="file" accept="audio/*">` (the shell implements the WKWebView open panel).
 In a plain browser, export is a link to `/api/outputs/<id>.wav?download=1&token=...`.
