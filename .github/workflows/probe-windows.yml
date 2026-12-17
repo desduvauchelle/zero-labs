@@ -11,11 +11,12 @@ jobs:
   probe:
     runs-on: windows-latest
     timeout-minutes: 40
-    env:
-      VOICEAPP_DATA_DIR: ${{ runner.temp }}\zl-data
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - name: Data directory
+        shell: bash
+        run: echo "VOICEAPP_DATA_DIR=$RUNNER_TEMP\\zl-data" >> "$GITHUB_ENV"
       - name: Install with the real launcher
         shell: powershell
         run: ./run.ps1 -Cpu -SetupOnly
