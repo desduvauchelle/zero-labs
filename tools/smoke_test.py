@@ -31,6 +31,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 SENTENCE = "The quick brown fox jumps over the lazy dog."
 SILENCE_RMS = 10 ** (-50 / 20)
+GENERATE_TIMEOUT = 1200.0
 
 
 class Check(Exception):
@@ -75,12 +76,12 @@ def validate_wav(data: bytes, expect_rate: int = 24000, min_s: float = 0.5, max_
 
 # ---- server handle ---------------------------------------------------------------------------------------
 class Server:
-    def __init__(self, python, data_dir: Path, err_path: Path, port: int, presets_dir: Path | None = None):
+    def __init__(self, python, data_dir: Path, err_path: Path, port: int, presets_dir: Path | None = None, extra_args: list[str] | None = None):
         env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT / "server"), os.environ.get("PYTHONPATH")])), PYTHONUTF8="1", PYTHONUNBUFFERED="1",
                    HF_HUB_DISABLE_SYMLINKS_WARNING="1")
         env.setdefault("VOICEAPP_FAULTHANDLER_SECONDS", "240")  # if the server hangs, its log gets a stack dump of every thread
         args = [python, "-m", "voiceapp", "--port", str(port), "--data-dir", str(data_dir), "--web-dir", str(ROOT / "web"),
-                "--presets-dir", str(presets_dir or (ROOT / "voices" / "presets")), "--product", str(ROOT / "product.json")]
+                "--presets-dir", str(presets_dir or (ROOT / "voices" / "presets")), "--product", str(ROOT / "product.json")] + list(extra_args or [])
         self.err_path = err_path
         self.err_file = open(err_path, "wb")
         self.proc = subprocess.Popen(args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err_file)
@@ -279,7 +280,7 @@ def synthetic_reference(path: Path) -> str:
 
 def generate_and_check(run: Run, srv: Server, label: str, voice_id: str, out_dir: Path, text: str):
     t0 = time.perf_counter()
-    body = api_ok(srv.request("POST", "/api/generate", {"text": text, "voice_id": voice_id}, timeout=1200), 200, f"generate {label}")
+    body = api_ok(srv.request("POST", "/api/generate", {"text": text, "voice_id": voice_id}, timeout=GENERATE_TIMEOUT), 200, f"generate {label}")
     wall = time.perf_counter() - t0
     for k in ("id", "audio_url", "elapsed_seconds", "audio_seconds", "sample_rate"):
         expect(k in body, f"generate response lacks {k!r}: {body}")
@@ -343,8 +344,12 @@ def main() -> int:
     ap.add_argument("--clone-ref", help="reference WAV to import as a clone (default: the first preset's reference.wav)")
     ap.add_argument("--clone-text", help="text file with the transcript of --clone-ref")
     ap.add_argument("--text", default=SENTENCE, help="sentence to synthesise")
+    ap.add_argument("--server-arg", action="append", default=[], help="extra argument for the server (repeatable), for diagnostics")
+    ap.add_argument("--generate-timeout", type=float, default=1200, help="seconds to wait for one generation")
     ap.add_argument("--transcribe", action="store_true", help="transcribe outputs when a whisper package is importable")
     a = ap.parse_args()
+    global GENERATE_TIMEOUT
+    GENERATE_TIMEOUT = a.generate_timeout
 
     out_dir = Path(a.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -368,7 +373,7 @@ def main() -> int:
     wavs: list[tuple[str, Path, str]] = []
     try:
         with run.step("start server"):
-            srv = Server(a.python, data_dir, err_path, a.port)
+            srv = Server(a.python, data_dir, err_path, a.port, extra_args=a.server_arg)
             srv.wait_ready(300)
             rss = RssSampler(srv.proc.pid)
             print(f"   READY on port {srv.port}")

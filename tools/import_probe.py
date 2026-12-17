@@ -6,7 +6,11 @@ import subprocess
 import sys
 import time
 
+WATCH = "import threading, sys, time\nthreading.Thread(target=lambda: sys.stdin.buffer.read(), daemon=True).start()\ntime.sleep(1)\n"
 PROBES = {
+    "stdin-watch thread + main-thread import of torch, scipy.linalg.blas": WATCH + "import torch; import scipy.linalg.blas",
+    "stdin-watch thread + worker-thread import of torch, scipy.linalg.blas": WATCH + "import torch\ndef f():\n    import scipy.linalg.blas\nt = threading.Thread(target=f); t.start(); t.join()",
+    "stdin-watch thread + worker-thread import of qwen_tts": WATCH + "def f():\n    import torch, qwen_tts\nt = threading.Thread(target=f); t.start(); t.join()",
     "scipy.linalg.blas alone": "import scipy.linalg.blas",
     "torch then scipy.linalg.blas": "import torch; import scipy.linalg.blas",
     "scipy.linalg.blas then torch": "import scipy.linalg.blas; import torch",
@@ -25,8 +29,14 @@ for name, code in PROBES.items():
     wrapped = f"import faulthandler; faulthandler.dump_traceback_later({a.timeout - 10}, exit=True)\n{code}\nprint('imported ok')"
     t = time.time()
     try:
-        r = subprocess.run([sys.executable, "-c", wrapped], capture_output=True, text=True, timeout=a.timeout)
-        out = (r.stdout + r.stderr).strip()
-        print(f"[{'OK' if r.returncode == 0 else 'FAIL rc=' + str(r.returncode)}] {name}: {time.time() - t:.1f} s\n    " + out[-1800:].replace("\n", "\n    "), flush=True)
+        # stdin is an open pipe, like the server's (the parent closes it to ask the server to quit)
+        p = subprocess.Popen([sys.executable, "-c", wrapped], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            out, _ = p.communicate(timeout=a.timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            raise
+        out = (out or "").strip()
+        print(f"[{'OK' if p.returncode == 0 else 'FAIL rc=' + str(p.returncode)}] {name}: {time.time() - t:.1f} s\n    " + out[-1800:].replace("\n", "\n    "), flush=True)
     except subprocess.TimeoutExpired:
         print(f"[HANG] {name}: no result within {a.timeout} s", flush=True)

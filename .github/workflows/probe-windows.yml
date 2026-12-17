@@ -28,3 +28,29 @@ jobs:
         shell: bash
         run: |
           "$RUNNER_TEMP/zl-data/venv/Scripts/python.exe" tools/import_probe.py --timeout 90
+      - name: Server run A, as in CI (stdin watch thread on)
+        continue-on-error: true
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          VOICEAPP_HF_HOME: ${{ runner.temp }}\hf-home
+          VOICEAPP_FAULTHANDLER_SECONDS: "45"
+        run: |
+          "$RUNNER_TEMP/zl-data/venv/Scripts/python.exe" tools/smoke_test.py --out-dir smoke-a --allow-no-presets --generate-timeout 120
+      - name: Server run B (--no-stdin-watch)
+        continue-on-error: true
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          VOICEAPP_HF_HOME: ${{ runner.temp }}\hf-home
+          VOICEAPP_FAULTHANDLER_SECONDS: "45"
+        run: |
+          "$RUNNER_TEMP/zl-data/venv/Scripts/python.exe" tools/smoke_test.py --out-dir smoke-b --allow-no-presets --generate-timeout 120 --server-arg=--no-stdin-watch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-logs
+          path: |
+            smoke-a
+            smoke-b
+          if-no-files-found: warn
