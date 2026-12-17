@@ -1,0 +1,8 @@
+-r requirements-mlx.txt
+pytest==9.2.0
+# mlx-whisper is only used by the real tests to transcribe the output.
+# Its metadata asks for torch (huge, unused for inference); install with: uv pip install --no-deps mlx-whisper==0.4.3
+mlx-whisper==0.4.3
+tiktoken
+more-itertools
+numba

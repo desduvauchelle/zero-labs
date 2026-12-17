@@ -1,0 +1,7 @@
+# Apple Silicon (macOS arm64) backend. Exact pins; the full tree is in requirements-mlx.lock.
+mlx-audio==0.6.12
+mlx==0.32.5
+huggingface-hub==2.7.0
+transformers==5.27.1
+numpy==2.5.5
+scipy==1.18.1

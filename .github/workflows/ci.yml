@@ -1,0 +1,197 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast tests: no torch, no mlx, no model. The server is started with whatever backend the OS selects;
+  # the backend is never loaded because nothing here generates speech.
+  unit:
+    name: unit (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Python 3.12 environment with the test requirements
+        shell: bash
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv -r requirements-test.txt
+      - name: pytest -m "not real"
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          PYTHONPATH: server
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          "$PY" -m pytest -q -m "not real" -ra
+      - name: shellcheck (Linux only)
+        if: runner.os == 'Linux'
+        run: shellcheck run.sh tools/make_archives.sh tools/gen_torch_locks.sh
+      - name: Script syntax
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ "$RUNNER_OS" = "Windows" ] && PY=.venv/Scripts/python.exe
+          "$PY" -m py_compile tools/smoke_test.py tools/launcher_check.py
+          bash -n run.sh
+
+  # Builds the two release archives that the runtime jobs then install from.
+  package:
+    name: package
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build archives
+        run: bash tools/make_archives.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archives
+          path: dist/*
+          if-no-files-found: error
+
+  # Clean install from the downloadable archive, then the real end-to-end smoke test (downloads the model).
+  runtime:
+    name: runtime-${{ matrix.os }}
+    needs: package
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archives
+          path: archives
+      - name: Extract the archive into an empty directory
+        id: extract
+        shell: bash
+        run: |
+          mkdir app
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -NoProfile -Command "Expand-Archive -Path (Get-ChildItem archives/*-windows.zip).FullName -DestinationPath app"
+          else
+            tar -xzf archives/*-linux.tar.gz -C app
+          fi
+          echo "dir=$(ls app | head -1)" >> "$GITHUB_OUTPUT"
+          ls -la "app/$(ls app | head -1)"
+      - name: Paths
+        shell: bash
+        run: |
+          echo "VOICEAPP_DATA_DIR=$RUNNER_TEMP/zl-data" >> "$GITHUB_ENV"
+          echo "VOICEAPP_HF_HOME=$RUNNER_TEMP/hf-home" >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" = "Windows" ]; then echo "PY=$RUNNER_TEMP/zl-data/venv/Scripts/python.exe" >> "$GITHUB_ENV"
+          else echo "PY=$RUNNER_TEMP/zl-data/venv/bin/python" >> "$GITHUB_ENV"; fi
+      - name: Cache the Hugging Face model
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hf-home
+          key: hf-Qwen3-TTS-12Hz-0.6B-Base-${{ runner.os }}-v1
+      - name: First-run install with the real launcher (Linux)
+        if: runner.os == 'Linux'
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        run: ./run.sh --cpu --setup-only
+      - name: First-run install with the real launcher (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        run: ./run.ps1 -Cpu -SetupOnly
+      - name: Launcher start check (starts the server through the launcher, calls /api/status, stops it)
+        shell: bash
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            "$PY" tools/launcher_check.py --port 8765 --log-dir ../../launcher-out -- powershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 -Cpu -NoOpen -Port 8765
+          else
+            "$PY" tools/launcher_check.py --port 8765 --log-dir ../../launcher-out -- ./run.sh --cpu --no-open --port 8765
+          fi
+      - name: Smoke test (status, voices, model download, generate, clone, export, delete, shutdown)
+        shell: bash
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          EXTRA=""
+          if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
+          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+      - name: Upload report, WAVs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ runner.os }}
+          path: |
+            smoke-out/**
+            launcher-out/**
+          if-no-files-found: warn
+
+  # MLX on a hosted Apple-silicon runner is unproven (Metal may be unavailable in the VM): informational only.
+  runtime-macos:
+    name: runtime-macos
+    needs: package
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archives
+          path: archives
+      - name: Extract the archive into an empty directory
+        id: extract
+        run: |
+          mkdir app
+          tar -xzf archives/*-linux.tar.gz -C app
+          echo "dir=$(ls app | head -1)" >> "$GITHUB_OUTPUT"
+      - name: Paths
+        run: |
+          echo "VOICEAPP_DATA_DIR=$RUNNER_TEMP/zl-data" >> "$GITHUB_ENV"
+          echo "VOICEAPP_HF_HOME=$RUNNER_TEMP/hf-home" >> "$GITHUB_ENV"
+          echo "PY=$RUNNER_TEMP/zl-data/venv/bin/python" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hf-home
+          key: hf-mlx-Qwen3-TTS-12Hz-0.6B-Base-8bit-${{ runner.os }}-v1
+      - name: First-run install with the real launcher
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        run: ./run.sh --setup-only
+      - name: Is Metal available on this runner?
+        continue-on-error: true
+        run: |
+          "$PY" -c "import mlx.core as mx; print('metal available:', mx.metal.is_available()); print('default device:', mx.default_device())"
+          echo "### macOS runner: MLX/Metal" >> "$GITHUB_STEP_SUMMARY"
+          "$PY" -c "import mlx.core as mx; print('metal available:', mx.metal.is_available())" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Smoke test
+        working-directory: app/${{ steps.extract.outputs.dir }}
+        run: |
+          EXTRA=""
+          if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
+          "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+      - name: Upload report, WAVs and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-macOS
+          path: smoke-out/**
+          if-no-files-found: warn

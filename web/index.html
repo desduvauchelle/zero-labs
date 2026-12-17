@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ZeroLabs</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-model="unknown">
+<div id="banners" class="banners" aria-live="polite"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><ellipse cx="14" cy="14" rx="9.5" ry="12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M10.5 12.5v3M14 9.5v9M17.5 11.5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <h1 id="productName">ZeroLabs</h1>
+  </div>
+  <div class="topbar-actions">
+    <span class="pill" id="enginePill" hidden></span>
+  </div>
+</header>
+
+<main class="page">
+  <!-- First run -->
+  <section class="card first-run" id="firstRun" hidden aria-labelledby="frTitle">
+    <div id="frIntro">
+      <h2 id="frTitle">One download and you're set</h2>
+      <p class="lead" data-mac>A voice model of about 2 GB (Qwen3-TTS, Apache-2.0) is downloaded once from Hugging Face.
+        After that everything runs on this Mac: no account, no API key, nothing uploaded.</p>
+      <button class="btn primary big" id="downloadBtn" type="button">Download voice model</button>
+    </div>
+    <div id="frProgress" hidden>
+      <h2>Downloading the voice model</h2>
+      <div class="progress" role="progressbar" aria-label="Model download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dlBar">
+        <div class="progress-fill" id="dlFill"></div>
+      </div>
+      <p class="muted" id="dlText">Starting…</p>
+      <p class="muted small">You can already listen to the voices below while this runs.</p>
+    </div>
+    <div id="frError" hidden>
+      <h2>The download did not finish</h2>
+      <p class="inline-error" id="frErrorMsg" role="alert"></p>
+      <button class="btn primary" id="retryBtn" type="button">Retry download</button>
+    </div>
+  </section>
+
+  <!-- Text -->
+  <section class="card studio-only" aria-labelledby="textLabel">
+    <div class="row between">
+      <label class="section-title" for="text" id="textLabel">Type something to say</label>
+      <span class="count" id="count" aria-live="polite">0 / 5000</span>
+    </div>
+    <textarea id="text" rows="5" maxlength="6000" placeholder="Type or paste what you want the voice to say…"></textarea>
+    <div class="row wrap gap-s">
+      <span class="muted small">Try:</span>
+      <button class="chip" type="button" data-sample="Welcome back. Everything you hear is generated right here on this Mac.">Welcome line</button>
+      <button class="chip" type="button" data-sample="The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.">Pangram</button>
+      <button class="chip" type="button" data-sample="Good morning! Here is a quick reminder: your meeting starts in ten minutes, and the notes are ready.">Reminder</button>
+    </div>
+  </section>
+
+  <!-- Voices -->
+  <section aria-labelledby="voicesTitle" class="voices-section">
+    <div class="row between">
+      <h2 class="section-title" id="voicesTitle">Voice</h2>
+      <button class="btn" id="cloneBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        Clone a voice
+      </button>
+    </div>
+    <div class="voice-grid" id="voices" role="radiogroup" aria-labelledby="voicesTitle"></div>
+  </section>
+
+  <!-- Generate -->
+  <section class="generate studio-only">
+    <div class="row gap-m">
+      <button class="btn primary big" id="generateBtn" type="button">
+        Generate <kbd id="shortcut">&#8984;&#8629;</kbd>
+      </button>
+      <div class="gen-status" id="genStatus" aria-live="polite"></div>
+    </div>
+    <p class="muted small cpu-note" id="cpuNote" hidden>Running on CPU: expect generation to be slower than real time.</p>
+  </section>
+
+  <!-- Result -->
+  <section class="card result studio-only" id="result" hidden aria-labelledby="resultTitle">
+    <h2 class="section-title" id="resultTitle">Result</h2>
+    <p class="elapsed" id="elapsed"></p>
+    <p class="muted small" id="resultMeta"></p>
+    <div class="player" id="player">
+      <button class="play" id="playBtn" type="button" aria-label="Play">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek">
+      <span class="time" id="time">0:00 / 0:00</span>
+      <audio id="audio" preload="auto" hidden></audio>
+    </div>
+    <div class="row gap-s wrap">
+      <button class="btn" id="exportBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        Export WAV
+      </button>
+      <span class="muted small" id="exportStatus" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- History -->
+  <section class="studio-only" id="historySection" hidden aria-labelledby="histTitle">
+    <h2 class="section-title" id="histTitle">This session</h2>
+    <ul class="history" id="history"></ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <span data-mac>Runs entirely on this Mac. No API key. Voices: synthetic presets and your own clones.</span>
+  <div class="footer-right"><span class="chip-engine" id="engineChip" hidden></span>
+  <div class="about">
+    <button class="link" id="aboutBtn" type="button" aria-expanded="false" aria-controls="aboutPop">About &amp; licenses</button>
+    <div class="popover" id="aboutPop" role="dialog" aria-label="About and licenses" hidden>
+      <p><strong id="aboutName">Voice</strong> is free, open-source software.</p>
+      <ul>
+        <li>App code: MIT License.</li>
+        <li>Voice model: Qwen3-TTS, Apache-2.0, run through MLX Audio.</li>
+      </ul>
+      <p class="muted small" data-mac>Nothing you type or record leaves this Mac.</p>
+    </div>
+  </div></div>
+</footer>
+
+<!-- Clone dialog -->
+<dialog id="cloneDialog" aria-labelledby="cloneTitle">
+  <form id="cloneForm" novalidate>
+    <div class="row between">
+      <h2 id="cloneTitle">Clone a voice</h2>
+      <button class="icon-btn" type="button" id="cloneClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+      </button>
+    </div>
+    <ol class="steps">
+      <li><strong>Pick a clean clip.</strong> Record or choose 5 to 20 seconds (3 to 30 is allowed) of
+        <em>one</em> person speaking naturally. No music, no background noise, no other voices.
+        Formats: <span id="formats">wav, mp3, flac or ogg</span>.</li>
+      <li><strong>Type exactly what is said</strong>, word for word. The transcript is how the model lines the sound up
+        with the text, and a wrong transcript gives a worse voice.</li>
+      <li><strong>Privacy.</strong> <span data-mac>The sample, the transcript and the cloned voice stay in a folder on this Mac and are never uploaded.</span></li>
+    </ol>
+
+    <div class="field" data-field="name">
+      <label for="cloneName">Name</label>
+      <input type="text" id="cloneName" maxlength="40" autocomplete="off" placeholder="For example, My voice">
+      <p class="field-error" role="alert"></p>
+    </div>
+
+    <div class="field" data-field="file">
+      <label for="cloneFile">Voice clip</label>
+      <div class="drop" id="drop">
+        <input type="file" id="cloneFile" accept="audio/*,.wav,.mp3,.m4a,.aiff,.aif,.flac,.ogg,.opus,.caf">
+        <span id="dropText" class="muted">Choose a file or drop it here</span>
+      </div>
+      <p class="field-error" role="alert"></p>
+    </div>
+
+    <div class="field" data-field="transcript">
+      <label for="cloneTranscript">What is said in the clip</label>
+      <textarea id="cloneTranscript" rows="3" placeholder="Type the exact words, including every little word."></textarea>
+      <p class="field-error" role="alert"></p>
+    </div>
+
+    <div class="field" data-field="consent">
+      <label class="check"><input type="checkbox" id="cloneConsent">
+        <span>This is my own voice, or I have the speaker's permission to use it.</span></label>
+      <p class="field-error" role="alert"></p>
+    </div>
+
+    <p class="field-error general" id="cloneGeneral" role="alert"></p>
+
+    <div class="row end gap-s">
+      <button class="btn" type="button" id="cloneCancel">Cancel</button>
+      <button class="btn primary" type="submit" id="cloneSubmit">Create voice</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Delete confirm -->
+<dialog id="confirmDialog" class="small-dialog" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h2 id="confirmTitle">Delete this voice?</h2>
+    <p id="confirmText" class="muted"></p>
+    <div class="row end gap-s">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn danger" value="ok" id="confirmOk">Delete voice</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

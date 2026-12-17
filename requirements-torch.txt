@@ -1,0 +1,21 @@
+# Dependencies of the PyTorch backend (Windows, Linux, Intel Mac). Exact pins.
+#
+# NOT in this file: torch and torchaudio. The launchers (run.sh / run.ps1) install the matched pair
+# torch==2.11.0 + torchaudio==2.11.0 FIRST from the PyTorch package index (CPU or CUDA build), then this
+# file (or the platform lock generated from it), then requirements-torch-nodeps.txt with --no-deps.
+#
+# Why qwen-tts is installed with --no-deps: its metadata also requires `gradio`, which is only imported by
+# the demo command (qwen_tts/cli/demo.py), never by the inference path. Everything the inference path
+# imports is listed below instead: transformers, accelerate, librosa, soundfile, sox, onnxruntime, einops
+# (+ numpy, scipy, huggingface-hub, psutil used by this app). transformers 4.57.3 needs huggingface-hub < 1.0.
+transformers==4.57.3
+accelerate==1.12.0
+librosa==1.0.1
+soundfile==0.14.0
+sox==1.4.1
+onnxruntime==1.32.0
+einops==0.8.2
+numpy==2.5.5
+scipy==1.18.1
+huggingface-hub==0.36.2
+psutil==7.2.2

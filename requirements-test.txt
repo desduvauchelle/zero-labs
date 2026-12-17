@@ -1,0 +1,5 @@
+# What the fast tests (pytest -m "not real") need. No torch, no mlx.
+pytest==9.2.0
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
