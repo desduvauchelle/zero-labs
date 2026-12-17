@@ -147,6 +147,75 @@ class Server:
         return rc
 
 
+# ---- host facts and memory sampling -------------------------------------------------------------------
+def cpu_model() -> str:
+    try:
+        if sys.platform.startswith("linux"):
+            for line in Path("/proc/cpuinfo").read_text(errors="replace").splitlines():
+                if line.startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+        if sys.platform == "darwin":
+            return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, timeout=10).stdout.strip()
+        if sys.platform == "win32":
+            return os.environ.get("PROCESSOR_IDENTIFIER", "") or platform.processor()
+    except Exception:
+        pass
+    return platform.processor() or "unknown"
+
+
+def lib_versions() -> dict:
+    """Versions of the ML libraries visible to THIS python (the app's venv)."""
+    out = {}
+    try:
+        import torch  # type: ignore
+
+        out["torch"] = torch.__version__
+        out["torch_cuda_available"] = bool(torch.cuda.is_available())
+    except Exception as e:
+        out["torch"] = f"not importable ({type(e).__name__})"
+    try:
+        import importlib.metadata as md
+
+        for pkg in ("qwen-tts", "transformers", "mlx", "mlx-audio"):
+            try:
+                out[pkg] = md.version(pkg)
+            except md.PackageNotFoundError:
+                pass
+    except Exception:
+        pass
+    return out
+
+
+class RssSampler:
+    """Peak resident memory of the server process tree (needs psutil, which the torch environment has)."""
+
+    def __init__(self, pid: int):
+        self.pid, self.peak, self.error = pid, 0, None
+        self._stop = threading.Event()
+        try:
+            import psutil  # type: ignore
+
+            self._ps = psutil
+        except Exception as e:
+            self._ps, self.error = None, f"psutil not importable ({type(e).__name__})"
+            return
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self):
+        ps = self._ps
+        while not self._stop.is_set():
+            try:
+                p = ps.Process(self.pid)
+                total = sum(c.memory_info().rss for c in [p] + p.children(recursive=True))
+                self.peak = max(self.peak, total)
+            except Exception:
+                pass
+            self._stop.wait(0.5)
+
+    def stop(self):
+        self._stop.set()
+
+
 # ---- the run ------------------------------------------------------------------------------------------------
 class Run:
     def __init__(self, a):
@@ -154,6 +223,7 @@ class Run:
         self.steps: list[dict] = []
         self.generations: list[dict] = []
         self.info: dict = {}
+        self.texts: dict[str, str] = {}  # wav file name -> requested text (written to texts.json for transcribe_check.py)
         self.failed = False
 
     def step(self, name):
@@ -228,6 +298,7 @@ def generate_and_check(run: Run, srv: Server, label: str, voice_id: str, out_dir
            "audio_seconds": stats["seconds"], "rtf": round(el / stats["seconds"], 2), "rms_dbfs": stats["rms_dbfs"],
            "included_model_load": bool(body.get("included_model_load")), "file": wav_path.name}
     run.generations.append(rec)
+    run.texts[wav_path.name] = text
     print(f"   {label}: {stats['seconds']} s of audio in {el:.1f} s (RTF {rec['rtf']}, model load included: {rec['included_model_load']})", flush=True)
     return wav_path
 
@@ -288,14 +359,17 @@ def main() -> int:
     run = Run(a)
     run.info = {"platform": sys.platform, "platform_detail": platform.platform(), "machine": platform.machine(),
                 "python": sys.version.split()[0], "python_executable": a.python, "data_dir": str(data_dir),
-                "cpu_count": os.cpu_count()}
+                "cpu_count": os.cpu_count(), "cpu_model": cpu_model(), "os_image": os.environ.get("ImageOS", "") + " " + os.environ.get("ImageVersion", ""),
+                **lib_versions()}
     srv: Server | None = None
+    rss: RssSampler | None = None
     exit_code: int | None = None
     wavs: list[tuple[str, Path, str]] = []
     try:
         with run.step("start server"):
             srv = Server(a.python, data_dir, err_path, a.port)
             srv.wait_ready(300)
+            rss = RssSampler(srv.proc.pid)
             print(f"   READY on port {srv.port}")
     except Exception as e:
         run.failed = True
@@ -454,6 +528,13 @@ def main() -> int:
             print("\n".join(lines[-80:]))
             print("---- end of server stderr ----")
 
+    if rss:
+        rss.stop()
+        run.info["server_peak_rss_mb"] = round(rss.peak / 1e6) if rss.peak else None
+        if rss.error:
+            run.info["rss_note"] = rss.error
+    (out_dir / "texts.json").write_text(json.dumps(run.texts, indent=2), encoding="utf-8")
+
     ok = not run.failed and bool(run.steps)
     report = {"ok": ok, **run.info, "steps": run.steps, "generations": run.generations,
               "finished": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
@@ -466,7 +547,12 @@ def main() -> int:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(f"### Smoke test: {run.info.get('platform')} / {run.info.get('backend')} / {run.info.get('device')}"
                     f" - {'PASS' if ok else 'FAIL'}\n\n")
-            f.write(f"Model cached at start: {run.info.get('model_cached_at_start')}, download {run.info.get('model_download_seconds')} s\n\n")
+            f.write(f"- OS image: {run.info.get('os_image', '').strip() or run.info.get('platform_detail')} ({run.info.get('platform_detail')})\n"
+                    f"- CPU: {run.info.get('cpu_model')} ({run.info.get('cpu_count')} logical)\n"
+                    f"- Python {run.info.get('python')}, torch {run.info.get('torch')}, qwen-tts {run.info.get('qwen-tts')}, mlx {run.info.get('mlx')}\n"
+                    f"- Backend {run.info.get('backend')}, device {run.info.get('device')}, model {run.info.get('model_id')}\n"
+                    f"- Model cached at start: {run.info.get('model_cached_at_start')}, download {run.info.get('model_download_seconds')} s\n"
+                    f"- Server peak RSS: {run.info.get('server_peak_rss_mb')} MB {run.info.get('rss_note', '')}\n\n")
             f.write("| generation | elapsed s | audio s | RTF | includes model load |\n|---|---|---|---|---|\n")
             for g in run.generations:
                 f.write(f"| {g['label']} | {g['elapsed_seconds']:.1f} | {g['audio_seconds']} | {g['rtf']} | {g['included_model_load']} |\n")

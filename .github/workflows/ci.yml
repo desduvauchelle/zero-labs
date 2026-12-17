@@ -39,7 +39,7 @@ jobs:
           PYTHONPATH: server
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
-          "$PY" -m pytest -q -m "not real" -ra
+          "$PY" -X faulthandler -m pytest -v -m "not real" -ra -o faulthandler_timeout=120
       - name: shellcheck (Linux only)
         if: runner.os == 'Linux'
         run: shellcheck run.sh tools/make_archives.sh tools/gen_torch_locks.sh
@@ -134,6 +134,16 @@ jobs:
           EXTRA=""
           if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
           "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+      - name: Transcription check (faster-whisper in a SEPARATE throwaway venv, never the app's)
+        if: always() && hashFiles('smoke-out/texts.json') != ''
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/whisper-venv"
+          if [ "$RUNNER_OS" = "Windows" ]; then WPY="$RUNNER_TEMP/whisper-venv/Scripts/python.exe"; else WPY="$RUNNER_TEMP/whisper-venv/bin/python"; fi
+          uv pip install --python "$WPY" faster-whisper
+          "$WPY" -I app/*/tools/transcribe_check.py --dir smoke-out --model base.en --min-match 0.6 --title "Transcription check (${{ runner.os }})"
       - name: Upload report, WAVs and logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -177,17 +187,30 @@ jobs:
         working-directory: app/${{ steps.extract.outputs.dir }}
         run: ./run.sh --setup-only
       - name: Is Metal available on this runner?
+        id: metal
         continue-on-error: true
         run: |
-          "$PY" -c "import mlx.core as mx; print('metal available:', mx.metal.is_available()); print('default device:', mx.default_device())"
-          echo "### macOS runner: MLX/Metal" >> "$GITHUB_STEP_SUMMARY"
-          "$PY" -c "import mlx.core as mx; print('metal available:', mx.metal.is_available())" >> "$GITHUB_STEP_SUMMARY" || true
+          {
+            echo "### macOS hosted runner: MLX / Metal (informational)"
+            echo "- Image: ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m), CPU: $(sysctl -n machdep.cpu.brand_string)"
+            "$PY" -c "import mlx.core as mx; print('- Metal available:', mx.metal.is_available()); print('- default device:', mx.default_device())" 2>&1 | sed 's/^/    /' || echo "- MLX import failed"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Smoke test
         working-directory: app/${{ steps.extract.outputs.dir }}
         run: |
           EXTRA=""
           if [ ! -d voices/presets ]; then echo "No voices/presets in the archive yet: running with --allow-no-presets"; EXTRA="--allow-no-presets"; fi
           "$PY" tools/smoke_test.py --out-dir "$GITHUB_WORKSPACE/smoke-out" --timeout-minutes 40 $EXTRA
+      - name: Transcription check (faster-whisper in a SEPARATE throwaway venv, never the app's)
+        continue-on-error: true
+        if: always() && hashFiles('smoke-out/texts.json') != ''
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/whisper-venv"
+          WPY="$RUNNER_TEMP/whisper-venv/bin/python"
+          uv pip install --python "$WPY" faster-whisper
+          "$WPY" -I app/*/tools/transcribe_check.py --dir smoke-out --model base.en --min-match 0.6 --title "Transcription check (${{ runner.os }})"
       - name: Upload report, WAVs and logs
         if: always()
         uses: actions/upload-artifact@v4
